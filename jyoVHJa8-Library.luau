@@ -4,22 +4,6 @@
   PART 1/5 — CORE / SERVICES / THEME DATA / ICONS / HELPERS
   Paste PART 2, 3, 4, 5 below this in order, THEN execute.
   DO NOT execute this part alone.
-
-  V5.10.0 CHANGELOG (all parts):
-  [1]  Textbox/Input auto-shrink font when text is too long
-  [2]  AutoSave stores panel positions, window size, open states;
-       visibility toggles now load reliably (flag-driven)
-  [3]  do...end scopes + split builder functions (anti 200-local)
-  [4]  ColorPicker: live RGB + HEX input boxes (editable)
-  [5]  Default window size 660x460 (wider & taller)
-  [6]  Removed sidebar Ping/FPS (kept in NetBar + Home)
-  [7]  Website card replaced with "Coming Soon" badge frame
-  [8]  Search results grouped by sections (Toggles/Buttons/...)
-  [9]  Sequential tab intro animation (staggered, anti-lag)
-  [10] Fallback notification with line number on UI failure
-       -> use Library:SafeCreateWindow(config)
-  [11] Tooltip: multiline (\n) support, auto-size, screen-clamped
-  [12] Notification cap: max 4 visible, extra notifications queue
 ============================================================ ]]
 
 local TweenService = game:GetService("TweenService")
