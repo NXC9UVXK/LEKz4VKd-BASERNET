@@ -5622,482 +5622,154 @@ local function buildMiniToggle(window)
 	local gui = window._gui
 	local main = window._main
 	local registerThemeRef = window._registerThemeRef
-	local MINI_W, MINI_H, MINI_ICON, MINI_LINE = 168, 42, 22, 3
-
-	local MiniToggle = Instance.new("TextButton")
-	MiniToggle.Name = "ZethHubMini"
-	MiniToggle.AnchorPoint = Vector2.new(0.5, 0.5)
-	MiniToggle.Position = UDim2.new(0, 112, 0.5, 0)
-	MiniToggle.Size = UDim2.new(0, MINI_W, 0, MINI_H)
-	MiniToggle.BackgroundColor3 = Theme.Background
-	MiniToggle.BackgroundTransparency = 0.05
-	MiniToggle.BorderSizePixel = 0
-	MiniToggle.Text = ""
-	MiniToggle.AutoButtonColor = false
-	MiniToggle.ZIndex = 60
-	MiniToggle.Parent = gui
-	Corner(MiniToggle, 12)
-	registerThemeRef(MiniToggle, "BackgroundColor3", "Background")
-	registerRGB(Stroke(MiniToggle, Color3.new(1, 1, 1), Theme.MainBorderThickness))
-	Pad(MiniToggle, 0, 14, 0, 14)
-	window._mini = MiniToggle
-
-	local miniLayout = Instance.new("UIListLayout")
-	miniLayout.FillDirection = Enum.FillDirection.Horizontal
-	miniLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	miniLayout.Padding = UDim.new(0, 10)
-	miniLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	miniLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	miniLayout.Parent = MiniToggle
-
-	local miniIconFrame = Instance.new("Frame")
-	miniIconFrame.Size = UDim2.new(0, MINI_ICON, 0, MINI_ICON)
-	miniIconFrame.BackgroundTransparency = 1
-	miniIconFrame.LayoutOrder = 1
-	miniIconFrame.ZIndex = 61
-	miniIconFrame.Parent = MiniToggle
-	local miniLines = {}
-	local function makeMiniLine(y)
-		local l = Instance.new("Frame")
-		l.AnchorPoint = Vector2.new(0.5, 0.5)
-		l.Position = UDim2.new(0.5, 0, 0.5, y)
-		l.Size = UDim2.new(0, MINI_ICON, 0, MINI_LINE)
-		l.BackgroundColor3 = Theme.Text
-		l.BorderSizePixel = 0
-		l.ZIndex = 62
-		l.Parent = miniIconFrame
-		Corner(l, 2)
-		table.insert(miniLines, l)
-		registerThemeRef(l, "BackgroundColor3", "Text")
-	end
-	makeMiniLine(-8); makeMiniLine(0); makeMiniLine(8)
-
-	local miniSeparator = Instance.new("Frame")
-	miniSeparator.Size = UDim2.new(0, 1, 0, MINI_ICON)
-	miniSeparator.BackgroundColor3 = Theme.Border
-	miniSeparator.BorderSizePixel = 0
-	miniSeparator.LayoutOrder = 2
-	miniSeparator.ZIndex = 61
-	miniSeparator.Parent = MiniToggle
-	registerThemeRef(miniSeparator, "BackgroundColor3", "Border")
-
-	local miniLbl = Instance.new("TextLabel")
-	miniLbl.Size = UDim2.new(0, 0, 0, MINI_ICON)
-	miniLbl.AutomaticSize = Enum.AutomaticSize.X
-	miniLbl.BackgroundTransparency = 1
-	miniLbl.Text = "Hide UI"
-	miniLbl.TextColor3 = Theme.Text
-	miniLbl.TextSize = 12
-	miniLbl.Font = Enum.Font.GothamBold
-	miniLbl.TextXAlignment = Enum.TextXAlignment.Left
-	miniLbl.TextYAlignment = Enum.TextYAlignment.Center
-	miniLbl.LayoutOrder = 3
-	miniLbl.ZIndex = 61
-	miniLbl.Parent = MiniToggle
-	registerThemeRef(miniLbl, "TextColor3", "Text")
-
-	Connect(MiniToggle.MouseEnter, function() Tween(MiniToggle, .2, {BackgroundColor3 = Theme.ElementHover}) end, window)
-	Connect(MiniToggle.MouseLeave, function() Tween(MiniToggle, .2, {BackgroundColor3 = Theme.Background}) end, window)
-
-	local function setMiniIcon(open)
-		local lineSize = UDim2.new(0, MINI_ICON, 0, MINI_LINE)
-		local emptySize = UDim2.new(0, 0, 0, MINI_LINE)
-		if open then
-			Tween(miniLines[1], .25, {Position = UDim2.new(0.5, 0, 0.5, 0), Rotation = 45, BackgroundTransparency = 0, Size = lineSize})
-			Tween(miniLines[2], .25, {Position = UDim2.new(0.5, 0, 0.5, 0), Rotation = -45, BackgroundTransparency = 0, Size = lineSize})
-			Tween(miniLines[3], .15, {BackgroundTransparency = 1, Size = emptySize})
-		else
-			Tween(miniLines[1], .25, {Position = UDim2.new(0.5, 0, 0.5, -8), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
-			Tween(miniLines[2], .25, {Position = UDim2.new(0.5, 0, 0.5, 0), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
-			Tween(miniLines[3], .25, {Position = UDim2.new(0.5, 0, 0.5, 8), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
-		end
-	end
-	local function setMiniLabel(open)
-		miniLbl.Text = open and "Hide UI" or "Show UI"
-		Tween(miniLbl, .2, {TextColor3 = open and Theme.Text or Theme.SubText})
-	end
-
-	local mDrag, mStart, mMoved = false, nil, 0
-	local mOrigX, mOrigY = 0, 0
-	Connect(MiniToggle.InputBegan, function(inp)
-		if isPressInput(inp) then
-			mDrag = true
-			mMoved = 0
-			mStart = inp.Position
-			local center = MiniToggle.AbsolutePosition + MiniToggle.AbsoluteSize / 2
-			mOrigX, mOrigY = center.X, center.Y
-		end
-	end, window)
-	Connect(UserInputService.InputChanged, function(inp)
-		if mDrag and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
-			local d = inp.Position - mStart
-			mMoved = math.max(mMoved, math.abs(d.X) + math.abs(d.Y))
-			MiniToggle.Position = UDim2.new(0, mOrigX + d.X, 0, mOrigY + d.Y)
-		end
-	end, window)
-	Connect(UserInputService.InputEnded, function(inp)
-		if isPressInput(inp) then
-			if mDrag and mMoved > 8 then
-				Library._layout.Mini = {
-					X = math.floor(MiniToggle.Position.X.Offset),
-					Y = math.floor(MiniToggle.Position.Y.Offset),
-				}
-				Library:_markLayoutDirty()
-			end
-			mDrag = false
-		end
-	end, window)
-
-	function window:Toggle(force)
-		if self._destroyed then return end
-		if self._closeConfirmCleanup then pcall(self._closeConfirmCleanup) end
-		if self._closeSearchResults then self._closeSearchResults() end
-		local open = (force ~= nil) and force or not Library.Open
-		Library.Open = open
-		self._windowOpen = open
-		if open then
-			main.Visible = true
-			Tween(main, .35, {Size = self._openSize}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		else
-			Tween(main, .25, {Size = UDim2.new(0, 0, 0, 0)}, Enum.EasingStyle.Quint, Enum.EasingDirection.In).Completed:Connect(function()
-				if not Library.Open and not self._destroyed and main.Parent then main.Visible = false end
-			end)
-		end
-		setMiniIcon(open)
-		setMiniLabel(open)
-		if self._refreshKbVis then self._refreshKbVis() end
-	end
-
-	Connect(MiniToggle.MouseButton1Click, function()
-		if mMoved > 8 then return end
-		window:Toggle()
-	end, window)
-	Connect(window._minimizeButton.MouseButton1Click, function() window:Toggle(false) end, window)
-	setMiniIcon(true)
-	setMiniLabel(true)
-end
-
 --// ==========================================================
---// QUICK BAR  [2] saves {X,Y,Open}
+--// MINI TOGGLE (drag bebas tanpa clamp + layout save)
 --// ==========================================================
-local function buildQuickBar(window, config)
-	if config.QuickBar == false then return end
-	local gui = window._gui
-	local registerThemeRef = window._registerThemeRef
-	local QB_W, QB_HEADER_H = 232, 30
-
-	local quickBar = Instance.new("Frame")
-	quickBar.Name = "QuickBar"
-	quickBar.AnchorPoint = Vector2.new(0.5, 0)
-	quickBar.Position = UDim2.new(0.5, 0, 0, 92)
-	quickBar.Size = UDim2.new(0, QB_W, 0, QB_HEADER_H)
-	quickBar.BackgroundColor3 = Theme.Background
-	quickBar.BackgroundTransparency = 0.12
-	quickBar.BorderSizePixel = 0
-	quickBar.ClipsDescendants = true
-	quickBar.ZIndex = 70
-	quickBar.Parent = gui
-	Corner(quickBar, 9)
-	registerThemeRef(quickBar, "BackgroundColor3", "Background")
-	registerRGB(Stroke(quickBar, Color3.new(1, 1, 1), 1.6))
-	window._qbFrame = quickBar
-
-	local qbHeader = Instance.new("TextButton")
-	qbHeader.Name = "Header"
-	qbHeader.Size = UDim2.new(1, 0, 0, QB_HEADER_H)
-	qbHeader.BackgroundTransparency = 1
-	qbHeader.Text = ""
-	qbHeader.AutoButtonColor = false
-	qbHeader.ZIndex = 71
-	qbHeader.Parent = quickBar
-	local qbIcon = makeIcon(qbHeader, "gauge", UDim2.new(0, 14, 0, 14), UDim2.new(0, 10, 0.5, -7), Theme.Text)
-	if qbIcon then registerThemeRef(qbIcon, "ImageColor3", "Text") end
-	local qbTitle = Instance.new("TextLabel")
-	qbTitle.Size = UDim2.new(1, -60, 1, 0)
-	qbTitle.Position = UDim2.new(0, 30, 0, 0)
-	qbTitle.BackgroundTransparency = 1
-	qbTitle.Text = config.QuickBarTitle or "Quick Bar 1"
-	qbTitle.TextColor3 = Theme.Text
-	qbTitle.TextSize = 12
-	qbTitle.Font = Enum.Font.GothamBold
-	qbTitle.TextXAlignment = Enum.TextXAlignment.Left
-	qbTitle.TextYAlignment = Enum.TextYAlignment.Center
-	qbTitle.ZIndex = 71
-	qbTitle.Parent = qbHeader
-	registerThemeRef(qbTitle, "TextColor3", "Text")
-	local qbChevron = Instance.new("TextLabel")
-	qbChevron.Size = UDim2.new(0, 16, 0, 16)
-	qbChevron.Position = UDim2.new(1, -24, 0.5, -8)
-	qbChevron.BackgroundTransparency = 1
-	qbChevron.Text = ">"
-	qbChevron.TextColor3 = Theme.SubText
-	qbChevron.TextSize = 14
-	qbChevron.Font = Enum.Font.GothamBold
-	qbChevron.Rotation = 90
-	qbChevron.ZIndex = 71
-	qbChevron.Parent = qbHeader
-	registerThemeRef(qbChevron, "TextColor3", "SubText")
-
-	local qbBody = Instance.new("Frame")
-	qbBody.Name = "Body"
-	qbBody.Size = UDim2.new(1, -12, 0, 0)
-	qbBody.Position = UDim2.new(0, 6, 0, QB_HEADER_H + 2)
-	qbBody.BackgroundTransparency = 1
-	qbBody.BorderSizePixel = 0
-	qbBody.ZIndex = 71
-	qbBody.Parent = quickBar
-	local qbList = Instance.new("UIListLayout")
-	qbList.SortOrder = Enum.SortOrder.LayoutOrder
-	qbList.Padding = UDim.new(0, 5)
-	qbList.Parent = qbBody
-	local qbBodyPad = Instance.new("UIPadding")
-	qbBodyPad.PaddingBottom = UDim.new(0, 6)
-	qbBodyPad.Parent = qbBody
-
-	local qbOpen = true
-	local function setQuickBarOpen(on, instant)
-		qbOpen = on and true or false
-		local bodyH = qbOpen and (qbList.AbsoluteContentSize.Y + 8) or 0
-		local targetH = QB_HEADER_H + 2 + bodyH
-		if instant then
-			quickBar.Size = UDim2.new(0, QB_W, 0, targetH)
-			qbBody.Visible = qbOpen
-		else
-			if qbOpen then qbBody.Visible = true end
-			Tween(quickBar, 0.25, {Size = UDim2.new(0, QB_W, 0, targetH)})
-			if not qbOpen then
-				task.delay(0.26, function()
-					if quickBar.Parent and not qbOpen then qbBody.Visible = false end
-				end)
-			end
-		end
-		Tween(qbChevron, 0.25, {Rotation = qbOpen and 90 or -90})
-	end
-	window._qbSetOpen = setQuickBarOpen
-	Connect(qbList:GetPropertyChangedSignal("AbsoluteContentSize"), function()
-		if qbOpen and quickBar.Parent then
-			quickBar.Size = UDim2.new(0, QB_W, 0, QB_HEADER_H + 2 + qbList.AbsoluteContentSize.Y + 8)
-		end
-	end, window)
-
-	local function qbToggleRow(title, default, callback, flag)
-		local row = Instance.new("Frame")
-		row.Size = UDim2.new(1, 0, 0, 24)
-		row.BackgroundColor3 = Theme.Element
-		row.BackgroundTransparency = 0.35
-		row.BorderSizePixel = 0
-		row.ZIndex = 72
-		row.Parent = qbBody
-		Corner(row, 6)
-		registerThemeRef(row, "BackgroundColor3", "Element")
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(1, -48, 1, 0)
-		lbl.Position = UDim2.new(0, 8, 0, 0)
-		lbl.BackgroundTransparency = 1
-		lbl.Text = title
-		lbl.TextColor3 = Theme.Text
-		lbl.TextSize = 11
-		lbl.Font = Enum.Font.GothamMedium
-		lbl.TextXAlignment = Enum.TextXAlignment.Left
-		lbl.TextYAlignment = Enum.TextYAlignment.Center
-		lbl.ZIndex = 73
-		lbl.Parent = row
-		registerThemeRef(lbl, "TextColor3", "Text")
-		local sw = Instance.new("TextButton")
-		sw.Size = UDim2.new(0, 32, 0, 16)
-		sw.Position = UDim2.new(1, -40, 0.5, -8)
-		sw.BackgroundColor3 = Theme.Border
-		sw.BorderSizePixel = 0
-		sw.Text = ""
-		sw.AutoButtonColor = false
-		sw.ZIndex = 73
-		sw.Parent = row
-		Corner(sw, 99)
-		registerThemeRef(sw, "BackgroundColor3", "Border")
-		local knob = Instance.new("Frame")
-		knob.Size = UDim2.new(0, 12, 0, 12)
-		knob.Position = UDim2.new(0, 2, 0, 2)
-		knob.BackgroundColor3 = Theme.SubText
-		knob.BorderSizePixel = 0
-		knob.ZIndex = 74
-		knob.Parent = sw
-		Corner(knob, 99)
-		registerThemeRef(knob, "BackgroundColor3", "SubText")
-		local on = default and true or false
-		local function update()
-			if on then
-				Tween(sw, .2, {BackgroundColor3 = window.accent})
-				Tween(knob, .2, {Position = UDim2.new(1, -14, 0, 2), BackgroundColor3 = Color3.new(1, 1, 1)})
-			else
-				Tween(sw, .2, {BackgroundColor3 = Theme.Border})
-				Tween(knob, .2, {Position = UDim2.new(0, 2, 0, 2), BackgroundColor3 = Theme.SubText})
-			end
-			if flag then Library.Flags[flag] = on end
-		end
-		update()
-		window:onAccent(function() update() end)
-		Connect(sw.MouseButton1Click, function()
-			if Library.Locked then return end
-			on = not on
-			update()
-			if callback then task.spawn(callback, on) end
-		end, window)
-		local obj = { Set = function(self, v)
-			on = v and true or false
-			update()
-			if callback then task.spawn(callback, on) end
-		end }
-		if flag then
-			registerElement(window, nil, "Quick Bar", row, {Name = title .. " (QB)", Flag = flag}, "toggle", obj)
-		end
-		return obj
-	end
-
-	local function qbSliderRow(title, min, max, default, callback, flag)
-		local row = Instance.new("Frame")
-		row.Size = UDim2.new(1, 0, 0, 32)
-		row.BackgroundColor3 = Theme.Element
-		row.BackgroundTransparency = 0.35
-		row.BorderSizePixel = 0
-		row.ZIndex = 72
-		row.Parent = qbBody
-		Corner(row, 6)
-		registerThemeRef(row, "BackgroundColor3", "Element")
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(0.6, -8, 0, 14)
-		lbl.Position = UDim2.new(0, 8, 0, 4)
-		lbl.BackgroundTransparency = 1
-		lbl.Text = title
-		lbl.TextColor3 = Theme.Text
-		lbl.TextSize = 11
-		lbl.Font = Enum.Font.GothamMedium
-		lbl.TextXAlignment = Enum.TextXAlignment.Left
-		lbl.TextYAlignment = Enum.TextYAlignment.Center
-		lbl.ZIndex = 73
-		lbl.Parent = row
-		registerThemeRef(lbl, "TextColor3", "Text")
-		local val = Instance.new("TextLabel")
-		val.Size = UDim2.new(0.4, -8, 0, 14)
-		val.Position = UDim2.new(0.6, 0, 0, 4)
-		val.BackgroundTransparency = 1
-		val.Text = tostring(default)
-		val.TextColor3 = window.accent
-		val.TextSize = 11
-		val.Font = Enum.Font.GothamBold
-		val.TextXAlignment = Enum.TextXAlignment.Right
-		val.TextYAlignment = Enum.TextYAlignment.Center
-		val.ZIndex = 73
-		val.Parent = row
-		local track = Instance.new("Frame")
-		track.Size = UDim2.new(1, -16, 0, 4)
-		track.Position = UDim2.new(0, 8, 0, 21)
-		track.BackgroundColor3 = Theme.Border
-		track.BorderSizePixel = 0
-		track.ClipsDescendants = true
-		track.ZIndex = 73
-		track.Parent = row
-		Corner(track, 99)
-		registerThemeRef(track, "BackgroundColor3", "Border")
-		local fill = Instance.new("Frame")
-		fill.Size = UDim2.new(0, 0, 1, 0)
-		fill.BackgroundColor3 = window.accent
-		fill.BorderSizePixel = 0
-		fill.ZIndex = 74
-		fill.Parent = track
-		Corner(fill, 99)
-		local value = default
-		local function apply(v, fire)
-			value = math.clamp(math.floor(v + 0.5), min, max)
-			local rel = (value - min) / math.max(0.0001, max - min)
-			fill.Size = UDim2.new(rel, 0, 1, 0)
-			val.Text = tostring(value)
-			if flag then Library.Flags[flag] = value end
-			if fire and callback then task.spawn(callback, value) end
-		end
-		apply(value, false)
-		window:onAccent(function(c) val.TextColor3 = c; fill.BackgroundColor3 = c end)
-		local hit = Instance.new("TextButton")
-		hit.Size = UDim2.new(1, -16, 0, 14)
-		hit.Position = UDim2.new(0, 8, 0, 16)
-		hit.BackgroundTransparency = 1
-		hit.Text = ""
-		hit.AutoButtonColor = false
-		hit.ZIndex = 75
-		hit.Parent = row
-		local sliding = false
-		Connect(hit.InputBegan, function(inp)
-			if Library.Locked then return end
-			if isPressInput(inp) then
-				sliding = true
-				local rel = math.clamp((inp.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
-				apply(min + (max - min) * rel, true)
-			end
-		end, window)
-		Connect(UserInputService.InputChanged, function(inp)
-			if sliding and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
-				local rel = math.clamp((inp.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
-				apply(min + (max - min) * rel, true)
-			end
-		end, window)
-		Connect(UserInputService.InputEnded, function(inp)
-			if isPressInput(inp) then sliding = false end
-		end, window)
-		local obj = { Set = function(self, v) apply(v, true) end }
-		if flag then
-			registerElement(window, nil, "Quick Bar", row, {Name = title .. " Value (QB)", Flag = flag}, "slider", obj)
-		end
-		return obj
-	end
-
-	qbToggleRow("Inf Jump", false, function(on) Library.Movement:SetInfJump(on) end, "QB_InfJump")
-	qbToggleRow("WalkSpeed", false, function(on) Library.Movement:SetWalkSpeedActive(on) end, "QB_WalkSpeed")
-	qbSliderRow("WalkSpeed", 0, 500, 16, function(v) Library.Movement:SetWalkSpeed(v) end, "QB_WalkSpeedValue")
-	qbToggleRow("JumpPower", false, function(on) Library.Movement:SetJumpPowerActive(on) end, "QB_JumpPower")
-	qbSliderRow("JumpPower", 0, 500, 50, function(v) Library.Movement:SetJumpPower(v) end, "QB_JumpPowerValue")
-	setQuickBarOpen(true, true)
-	task.defer(function() if quickBar.Parent then setQuickBarOpen(qbOpen, true) end end)
-
-	local function saveQB()
-		Library._layout.QuickBar = {
-			X = math.floor(quickBar.Position.X.Offset),
-			Y = math.floor(quickBar.Position.Y.Offset),
-			Open = qbOpen,
-		}
-		Library:_markLayoutDirty()
-	end
-	local qbDrag, qbStart, qbMoved = false, nil, 0
-	local qbOrigX, qbOrigY = 0, 92
-	Connect(qbHeader.InputBegan, function(inp)
-		if isPressInput(inp) then
-			qbDrag = true
-			qbMoved = 0
-			qbStart = inp.Position
-			qbOrigX = quickBar.Position.X.Offset
-			qbOrigY = quickBar.Position.Y.Offset
-		end
-	end, window)
-	Connect(UserInputService.InputChanged, function(inp)
-		if qbDrag and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
-			local d = inp.Position - qbStart
-			qbMoved = math.max(qbMoved, math.abs(d.X) + math.abs(d.Y))
-			quickBar.Position = UDim2.new(0.5, qbOrigX + d.X, 0, qbOrigY + d.Y)
-		end
-	end, window)
-	Connect(UserInputService.InputEnded, function(inp)
-		if isPressInput(inp) then
-			if qbDrag and qbMoved > 6 then saveQB() end
-			qbDrag = false
-		end
-	end, window)
-	Connect(qbHeader.MouseButton1Click, function()
-		if qbMoved > 6 then return end
-		setQuickBarOpen(not qbOpen)
-		saveQB()
-	end, window)
-
-	function window:SetQuickBarVisible(v) quickBar.Visible = v and true or false end
-	function window:ToggleQuickBar(force) setQuickBarOpen((force == nil) and not qbOpen or force) end
+local MINI_W, MINI_H = 168, 42
+local MINI_ICON = 22
+local MINI_LINE = 3
+local MiniToggle = Instance.new("TextButton")
+MiniToggle.Name = "ZethHubMini"
+MiniToggle.AnchorPoint = Vector2.new(0.5, 0.5)
+MiniToggle.Position = UDim2.new(0, 112, 0.5, 0)
+MiniToggle.Size = UDim2.new(0, MINI_W, 0, MINI_H)
+MiniToggle.BackgroundColor3 = Theme.Background
+MiniToggle.BackgroundTransparency = 0.05
+MiniToggle.BorderSizePixel = 0
+MiniToggle.Text = ""
+MiniToggle.AutoButtonColor = false
+MiniToggle.ZIndex = 60
+MiniToggle.Parent = gui
+Corner(MiniToggle, 12)
+registerThemeRef(MiniToggle, "BackgroundColor3", "Background")
+registerRGB(Stroke(MiniToggle, Color3.new(1, 1, 1), Theme.MainBorderThickness))
+Pad(MiniToggle, 0, 14, 0, 14)
+local miniLayout = Instance.new("UIListLayout")
+miniLayout.FillDirection = Enum.FillDirection.Horizontal
+miniLayout.SortOrder = Enum.SortOrder.LayoutOrder
+miniLayout.Padding = UDim.new(0, 10)
+miniLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+miniLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+miniLayout.Parent = MiniToggle
+local miniIconFrame = Instance.new("Frame")
+miniIconFrame.Size = UDim2.new(0, MINI_ICON, 0, MINI_ICON)
+miniIconFrame.BackgroundTransparency = 1
+miniIconFrame.LayoutOrder = 1
+miniIconFrame.ZIndex = 61
+miniIconFrame.Parent = MiniToggle
+local miniLines = {}
+local function makeMiniLine(y)
+local l = Instance.new("Frame")
+l.AnchorPoint = Vector2.new(0.5, 0.5)
+l.Position = UDim2.new(0.5, 0, 0.5, y)
+l.Size = UDim2.new(0, MINI_ICON, 0, MINI_LINE)
+l.BackgroundColor3 = Theme.Text
+l.BorderSizePixel = 0
+l.ZIndex = 62
+l.Parent = miniIconFrame
+Corner(l, 2)
+table.insert(miniLines, l)
+registerThemeRef(l, "BackgroundColor3", "Text")
+return l
 end
+makeMiniLine(-8)
+makeMiniLine(0)
+makeMiniLine(8)
+local miniSeparator = Instance.new("Frame")
+miniSeparator.Size = UDim2.new(0, 1, 0, MINI_ICON)
+miniSeparator.BackgroundColor3 = Theme.Border
+miniSeparator.BorderSizePixel = 0
+miniSeparator.LayoutOrder = 2
+miniSeparator.ZIndex = 61
+miniSeparator.Parent = MiniToggle
+registerThemeRef(miniSeparator, "BackgroundColor3", "Border")
+local miniLbl = Instance.new("TextLabel")
+miniLbl.Size = UDim2.new(0, 0, 0, MINI_ICON)
+miniLbl.AutomaticSize = Enum.AutomaticSize.X
+miniLbl.BackgroundTransparency = 1
+miniLbl.Text = "Hide UI"
+miniLbl.TextColor3 = Theme.Text
+miniLbl.TextSize = 12
+miniLbl.Font = Enum.Font.GothamBold
+miniLbl.TextXAlignment = Enum.TextXAlignment.Left
+miniLbl.TextYAlignment = Enum.TextYAlignment.Center
+miniLbl.LayoutOrder = 3
+miniLbl.ZIndex = 61
+miniLbl.Parent = MiniToggle
+registerThemeRef(miniLbl, "TextColor3", "Text")
+Connect(MiniToggle.MouseEnter, function() Tween(MiniToggle, .2, {BackgroundColor3 = Theme.ElementHover}) end, window)
+Connect(MiniToggle.MouseLeave, function() Tween(MiniToggle, .2, {BackgroundColor3 = Theme.Background}) end, window)
+local function setMiniIcon(open)
+local lineSize = UDim2.new(0, MINI_ICON, 0, MINI_LINE)
+local emptySize = UDim2.new(0, 0, 0, MINI_LINE)
+if open then
+Tween(miniLines[1], .25, {Position = UDim2.new(0.5, 0, 0.5, 0), Rotation = 45, BackgroundTransparency = 0, Size = lineSize})
+Tween(miniLines[2], .25, {Position = UDim2.new(0.5, 0, 0.5, 0), Rotation = -45, BackgroundTransparency = 0, Size = lineSize})
+Tween(miniLines[3], .15, {BackgroundTransparency = 1, Size = emptySize})
+else
+Tween(miniLines[1], .25, {Position = UDim2.new(0.5, 0, 0.5, -8), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
+Tween(miniLines[2], .25, {Position = UDim2.new(0.5, 0, 0.5, 0), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
+Tween(miniLines[3], .25, {Position = UDim2.new(0.5, 0, 0.5, 8), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
+end
+end
+local function setMiniLabel(open)
+miniLbl.Text = open and "Hide UI" or "Show UI"
+Tween(miniLbl, .2, {TextColor3 = open and Theme.Text or Theme.SubText})
+end
+local mDrag, mStart, mMoved = false, nil, 0
+local mOrigX, mOrigY = 0, 0
+Connect(MiniToggle.InputBegan, function(inp)
+if isPressInput(inp) then
+mDrag = true
+mMoved = 0
+mStart = inp.Position
+local center = MiniToggle.AbsolutePosition + MiniToggle.AbsoluteSize / 2
+mOrigX, mOrigY = center.X, center.Y
+end
+end, window)
+Connect(UserInputService.InputChanged, function(inp)
+if mDrag and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+local d = inp.Position - mStart
+mMoved = math.max(mMoved, math.abs(d.X) + math.abs(d.Y))
+MiniToggle.Position = UDim2.new(0, mOrigX + d.X, 0, mOrigY + d.Y)
+end
+end, window)
+Connect(UserInputService.InputEnded, function(inp)
+if isPressInput(inp) then
+if mDrag and mMoved > 8 then
+Library._layout.Mini = {
+X = math.floor(MiniToggle.Position.X.Offset),
+Y = math.floor(MiniToggle.Position.Y.Offset),
+}
+end
+mDrag = false
+end
+end, window)
+function window:Toggle(force)
+if window._destroyed then return end
+if window._closeConfirmCleanup then pcall(window._closeConfirmCleanup) end
+closeSearchResults()
+local open = (force ~= nil) and force or not Library.Open
+Library.Open = open
+windowOpen = open
+if open then
+main.Visible = true
+Tween(main, .35, {Size = openSize}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+else
+Tween(main, .25, {Size = UDim2.new(0, 0, 0, 0)}, Enum.EasingStyle.Quint, Enum.EasingDirection.In).Completed:Connect(function()
+if not Library.Open and not window._destroyed and main.Parent then main.Visible = false end
+end)
+end
+setMiniIcon(open)
+setMiniLabel(open)
+refreshKbVis()
+end
+Connect(MiniToggle.MouseButton1Click, function()
+if mMoved > 8 then return end
+window:Toggle()
+end, window)
+function window:SetInfoCard(vis) end
+Connect(minimizeBtn.MouseButton1Click, function() window:Toggle(false) end, window)
 
 --// ==========================================================
 --// NET PERFORMANCE BAR  [2] saves {X,Y,Open}  [6] no sidebar
