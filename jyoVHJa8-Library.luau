@@ -5616,158 +5616,220 @@ local function buildActionConfirm(window)
 end
 
 --// ==========================================================
---// MINI TOGGLE (free drag + layout save) + window:Toggle
+--// MINI TOGGLE / MINI-BOX (COMPLETE)
+--// 168x42 pill | hamburger <-> X | "Hide UI" / "Show UI"
+--// Free drag (no clamp) + position auto-save.
+--// Place in PART 5, before buildQuickBar.
+--// Called by Library:_BuildWindowPanels -> buildMiniToggle(window)
 --// ==========================================================
 local function buildMiniToggle(window)
+	if not window or window._destroyed then return end
+
 	local gui = window._gui
 	local main = window._main
-	local registerThemeRef = window._registerThemeRef
-    local MINI_W, MINI_H = 168, 42
-    local MINI_ICON = 22
-    local MINI_LINE = 3
+	if not gui or not main then return end
 
-local MiniToggle = Instance.new("TextButton")
-MiniToggle.Name = "ZethHubMini"
-MiniToggle.AnchorPoint = Vector2.new(0.5, 0.5)
-MiniToggle.Position = UDim2.new(0, 112, 0.5, 0)
-MiniToggle.Size = UDim2.new(0, MINI_W, 0, MINI_H)
-MiniToggle.BackgroundColor3 = Theme.Background
-MiniToggle.BackgroundTransparency = 0.05
-MiniToggle.BorderSizePixel = 0
-MiniToggle.Text = ""
-MiniToggle.AutoButtonColor = false
-MiniToggle.ZIndex = 60
-MiniToggle.Parent = gui
-Corner(MiniToggle, 12)
-registerThemeRef(MiniToggle, "BackgroundColor3", "Background")
-registerRGB(Stroke(MiniToggle, Color3.new(1, 1, 1), Theme.MainBorderThickness))
-Pad(MiniToggle, 0, 14, 0, 14)
-local miniLayout = Instance.new("UIListLayout")
-miniLayout.FillDirection = Enum.FillDirection.Horizontal
-miniLayout.SortOrder = Enum.SortOrder.LayoutOrder
-miniLayout.Padding = UDim.new(0, 10)
-miniLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-miniLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-miniLayout.Parent = MiniToggle
-local miniIconFrame = Instance.new("Frame")
-miniIconFrame.Size = UDim2.new(0, MINI_ICON, 0, MINI_ICON)
-miniIconFrame.BackgroundTransparency = 1
-miniIconFrame.LayoutOrder = 1
-miniIconFrame.ZIndex = 61
-miniIconFrame.Parent = MiniToggle
-local miniLines = {}
-local function makeMiniLine(y)
-local l = Instance.new("Frame")
-l.AnchorPoint = Vector2.new(0.5, 0.5)
-l.Position = UDim2.new(0.5, 0, 0.5, y)
-l.Size = UDim2.new(0, MINI_ICON, 0, MINI_LINE)
-l.BackgroundColor3 = Theme.Text
-l.BorderSizePixel = 0
-l.ZIndex = 62
-l.Parent = miniIconFrame
-Corner(l, 2)
-table.insert(miniLines, l)
-registerThemeRef(l, "BackgroundColor3", "Text")
-return l
+	local registerThemeRef = window._registerThemeRef or function() end
+	Library._layout = Library._layout or {}
+
+	local MINI_W, MINI_H = 168, 42
+	local MINI_ICON, MINI_LINE = 22, 3
+
+	--// ---------- Root button ----------
+	local MiniToggle = Instance.new("TextButton")
+	MiniToggle.Name = "ZethHubMini"
+	MiniToggle.AnchorPoint = Vector2.new(0.5, 0.5)
+	MiniToggle.Position = UDim2.new(0, 112, 0.5, 0)
+	MiniToggle.Size = UDim2.new(0, MINI_W, 0, MINI_H)
+	MiniToggle.BackgroundColor3 = Theme.Background
+	MiniToggle.BackgroundTransparency = 0.05
+	MiniToggle.BorderSizePixel = 0
+	MiniToggle.Text = ""
+	MiniToggle.AutoButtonColor = false
+	MiniToggle.ZIndex = 60
+	MiniToggle.Parent = gui
+	Corner(MiniToggle, 12)
+	registerThemeRef(MiniToggle, "BackgroundColor3", "Background")
+	local miniStroke = Stroke(MiniToggle, Color3.new(1, 1, 1), Theme.MainBorderThickness)
+	if registerRGB then registerRGB(miniStroke) end
+	Pad(MiniToggle, 0, 14, 0, 14)
+	window._mini = MiniToggle -- required by _applyLayout / ResetLayout
+
+	local miniLayout = Instance.new("UIListLayout")
+	miniLayout.FillDirection = Enum.FillDirection.Horizontal
+	miniLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	miniLayout.Padding = UDim.new(0, 10)
+	miniLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	miniLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	miniLayout.Parent = MiniToggle
+
+	--// ---------- Hamburger icon (3 lines) ----------
+	local miniIconFrame = Instance.new("Frame")
+	miniIconFrame.Name = "MiniIcon"
+	miniIconFrame.Size = UDim2.new(0, MINI_ICON, 0, MINI_ICON)
+	miniIconFrame.BackgroundTransparency = 1
+	miniIconFrame.BorderSizePixel = 0
+	miniIconFrame.LayoutOrder = 1
+	miniIconFrame.ZIndex = 61
+	miniIconFrame.Parent = MiniToggle
+
+	local miniLines = {}
+	local function makeMiniLine(y)
+		local l = Instance.new("Frame")
+		l.AnchorPoint = Vector2.new(0.5, 0.5)
+		l.Position = UDim2.new(0.5, 0, 0.5, y)
+		l.Size = UDim2.new(0, MINI_ICON, 0, MINI_LINE)
+		l.BackgroundColor3 = Theme.Text
+		l.BorderSizePixel = 0
+		l.ZIndex = 62
+		l.Parent = miniIconFrame
+		Corner(l, 2)
+		table.insert(miniLines, l)
+		registerThemeRef(l, "BackgroundColor3", "Text")
+		return l
+	end
+	makeMiniLine(-8)
+	makeMiniLine(0)
+	makeMiniLine(8)
+
+	--// ---------- Separator ----------
+	local miniSeparator = Instance.new("Frame")
+	miniSeparator.Name = "MiniSeparator"
+	miniSeparator.Size = UDim2.new(0, 1, 0, MINI_ICON)
+	miniSeparator.BackgroundColor3 = Theme.Border
+	miniSeparator.BorderSizePixel = 0
+	miniSeparator.LayoutOrder = 2
+	miniSeparator.ZIndex = 61
+	miniSeparator.Parent = MiniToggle
+	registerThemeRef(miniSeparator, "BackgroundColor3", "Border")
+
+	--// ---------- Label ----------
+	local miniLbl = Instance.new("TextLabel")
+	miniLbl.Name = "MiniLabel"
+	miniLbl.Size = UDim2.new(0, 0, 0, MINI_ICON)
+	miniLbl.AutomaticSize = Enum.AutomaticSize.X
+	miniLbl.BackgroundTransparency = 1
+	miniLbl.Text = "Hide UI"
+	miniLbl.TextColor3 = Theme.Text
+	miniLbl.TextSize = 12
+	miniLbl.Font = Enum.Font.GothamBold
+	miniLbl.TextXAlignment = Enum.TextXAlignment.Left
+	miniLbl.TextYAlignment = Enum.TextYAlignment.Center
+	miniLbl.LayoutOrder = 3
+	miniLbl.ZIndex = 61
+	miniLbl.Parent = MiniToggle
+	registerThemeRef(miniLbl, "TextColor3", "Text")
+
+	--// ---------- Hover ----------
+	Connect(MiniToggle.MouseEnter, function()
+		Tween(MiniToggle, .2, {BackgroundColor3 = Theme.ElementHover})
+	end, window)
+	Connect(MiniToggle.MouseLeave, function()
+		Tween(MiniToggle, .2, {BackgroundColor3 = Theme.Background})
+	end, window)
+
+	--// ---------- Icon / label state ----------
+	local function setMiniIcon(open)
+		local lineSize = UDim2.new(0, MINI_ICON, 0, MINI_LINE)
+		local emptySize = UDim2.new(0, 0, 0, MINI_LINE)
+		if open then
+			Tween(miniLines[1], .25, {Position = UDim2.new(0.5, 0, 0.5, 0), Rotation = 45, BackgroundTransparency = 0, Size = lineSize})
+			Tween(miniLines[2], .25, {Position = UDim2.new(0.5, 0, 0.5, 0), Rotation = -45, BackgroundTransparency = 0, Size = lineSize})
+			Tween(miniLines[3], .15, {BackgroundTransparency = 1, Size = emptySize})
+		else
+			Tween(miniLines[1], .25, {Position = UDim2.new(0.5, 0, 0.5, -8), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
+			Tween(miniLines[2], .25, {Position = UDim2.new(0.5, 0, 0.5, 0), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
+			Tween(miniLines[3], .25, {Position = UDim2.new(0.5, 0, 0.5, 8), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
+		end
+	end
+
+	local function setMiniLabel(open)
+		miniLbl.Text = open and "Hide UI" or "Show UI"
+		Tween(miniLbl, .2, {TextColor3 = open and Theme.Text or Theme.SubText})
+	end
+
+	--// ---------- Free drag + layout save ----------
+	local mDrag, mStart, mMoved = false, nil, 0
+	local mOrigX, mOrigY = 0, 0
+
+	Connect(MiniToggle.InputBegan, function(inp)
+		if isPressInput(inp) then
+			mDrag = true
+			mMoved = 0
+			mStart = inp.Position
+			local center = MiniToggle.AbsolutePosition + MiniToggle.AbsoluteSize / 2
+			mOrigX, mOrigY = center.X, center.Y
+		end
+	end, window)
+
+	Connect(UserInputService.InputChanged, function(inp)
+		if mDrag and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			local d = inp.Position - mStart
+			mMoved = math.max(mMoved, math.abs(d.X) + math.abs(d.Y))
+			MiniToggle.Position = UDim2.new(0, mOrigX + d.X, 0, mOrigY + d.Y)
+		end
+	end, window)
+
+	Connect(UserInputService.InputEnded, function(inp)
+		if isPressInput(inp) then
+			if mDrag and mMoved > 8 then
+				Library._layout.Mini = {
+					X = math.floor(MiniToggle.Position.X.Offset),
+					Y = math.floor(MiniToggle.Position.Y.Offset),
+				}
+				if Library._markLayoutDirty then Library:_markLayoutDirty() end
+			end
+			mDrag = false
+		end
+	end, window)
+
+	--// ---------- Show / hide the whole window ----------
+	function window:Toggle(force)
+		if self._destroyed then return end
+		if self._closeConfirmCleanup then pcall(self._closeConfirmCleanup) end
+		if self._closeSearchResults then pcall(self._closeSearchResults) end
+
+		local open = (force ~= nil) and force or not Library.Open
+		Library.Open = open
+		self._windowOpen = open
+
+		if open then
+			main.Visible = true
+			local targetSize = self._openSize or UDim2.new(0, 660, 0, 460)
+			Tween(main, .35, {Size = targetSize}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		else
+			Tween(main, .25, {Size = UDim2.new(0, 0, 0, 0)}, Enum.EasingStyle.Quint, Enum.EasingDirection.In).Completed:Connect(function()
+				if not Library.Open and not self._destroyed and main.Parent then
+					main.Visible = false
+				end
+			end)
+		end
+
+		setMiniIcon(open)
+		setMiniLabel(open)
+		if self._refreshKbVis then pcall(self._refreshKbVis) end
+	end
+
+	--// ---------- Click (ignored if it was a drag) ----------
+	Connect(MiniToggle.MouseButton1Click, function()
+		if mMoved > 8 then return end
+		window:Toggle()
+	end, window)
+
+	--// Kept for backward compatibility (no-op)
+	function window:SetInfoCard(vis) end
+
+	--// ---------- Topbar minimize button ----------
+	if window._minimizeButton then
+		Connect(window._minimizeButton.MouseButton1Click, function()
+			window:Toggle(false)
+		end, window)
+	end
+
+	--// ---------- Initial state ----------
+	setMiniIcon(true)
+	setMiniLabel(true)
 end
-makeMiniLine(-8)
-makeMiniLine(0)
-makeMiniLine(8)
-local miniSeparator = Instance.new("Frame")
-miniSeparator.Size = UDim2.new(0, 1, 0, MINI_ICON)
-miniSeparator.BackgroundColor3 = Theme.Border
-miniSeparator.BorderSizePixel = 0
-miniSeparator.LayoutOrder = 2
-miniSeparator.ZIndex = 61
-miniSeparator.Parent = MiniToggle
-registerThemeRef(miniSeparator, "BackgroundColor3", "Border")
-local miniLbl = Instance.new("TextLabel")
-miniLbl.Size = UDim2.new(0, 0, 0, MINI_ICON)
-miniLbl.AutomaticSize = Enum.AutomaticSize.X
-miniLbl.BackgroundTransparency = 1
-miniLbl.Text = "Hide UI"
-miniLbl.TextColor3 = Theme.Text
-miniLbl.TextSize = 12
-miniLbl.Font = Enum.Font.GothamBold
-miniLbl.TextXAlignment = Enum.TextXAlignment.Left
-miniLbl.TextYAlignment = Enum.TextYAlignment.Center
-miniLbl.LayoutOrder = 3
-miniLbl.ZIndex = 61
-miniLbl.Parent = MiniToggle
-registerThemeRef(miniLbl, "TextColor3", "Text")
-Connect(MiniToggle.MouseEnter, function() Tween(MiniToggle, .2, {BackgroundColor3 = Theme.ElementHover}) end, window)
-Connect(MiniToggle.MouseLeave, function() Tween(MiniToggle, .2, {BackgroundColor3 = Theme.Background}) end, window)
-local function setMiniIcon(open)
-local lineSize = UDim2.new(0, MINI_ICON, 0, MINI_LINE)
-local emptySize = UDim2.new(0, 0, 0, MINI_LINE)
-if open then
-Tween(miniLines[1], .25, {Position = UDim2.new(0.5, 0, 0.5, 0), Rotation = 45, BackgroundTransparency = 0, Size = lineSize})
-Tween(miniLines[2], .25, {Position = UDim2.new(0.5, 0, 0.5, 0), Rotation = -45, BackgroundTransparency = 0, Size = lineSize})
-Tween(miniLines[3], .15, {BackgroundTransparency = 1, Size = emptySize})
-else
-Tween(miniLines[1], .25, {Position = UDim2.new(0.5, 0, 0.5, -8), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
-Tween(miniLines[2], .25, {Position = UDim2.new(0.5, 0, 0.5, 0), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
-Tween(miniLines[3], .25, {Position = UDim2.new(0.5, 0, 0.5, 8), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
-end
-end
-local function setMiniLabel(open)
-miniLbl.Text = open and "Hide UI" or "Show UI"
-Tween(miniLbl, .2, {TextColor3 = open and Theme.Text or Theme.SubText})
-end
-local mDrag, mStart, mMoved = false, nil, 0
-local mOrigX, mOrigY = 0, 0
-Connect(MiniToggle.InputBegan, function(inp)
-if isPressInput(inp) then
-mDrag = true
-mMoved = 0
-mStart = inp.Position
-local center = MiniToggle.AbsolutePosition + MiniToggle.AbsoluteSize / 2
-mOrigX, mOrigY = center.X, center.Y
-end
-end, window)
-Connect(UserInputService.InputChanged, function(inp)
-if mDrag and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
-local d = inp.Position - mStart
-mMoved = math.max(mMoved, math.abs(d.X) + math.abs(d.Y))
-MiniToggle.Position = UDim2.new(0, mOrigX + d.X, 0, mOrigY + d.Y)
-end
-end, window)
-Connect(UserInputService.InputEnded, function(inp)
-if isPressInput(inp) then
-if mDrag and mMoved > 8 then
-Library._layout.Mini = {
-X = math.floor(MiniToggle.Position.X.Offset),
-Y = math.floor(MiniToggle.Position.Y.Offset),
-}
-end
-mDrag = false
-end
-end, window)
-function window:Toggle(force)
-if window._destroyed then return end
-if window._closeConfirmCleanup then pcall(window._closeConfirmCleanup) end
-closeSearchResults()
-local open = (force ~= nil) and force or not Library.Open
-Library.Open = open
-windowOpen = open
-if open then
-main.Visible = true
-Tween(main, .35, {Size = openSize}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-else
-Tween(main, .25, {Size = UDim2.new(0, 0, 0, 0)}, Enum.EasingStyle.Quint, Enum.EasingDirection.In).Completed:Connect(function()
-if not Library.Open and not window._destroyed and main.Parent then main.Visible = false end
-end)
-end
-setMiniIcon(open)
-setMiniLabel(open)
-refreshKbVis()
-end
-Connect(MiniToggle.MouseButton1Click, function()
-if mMoved > 8 then return end
-window:Toggle()
-end, window)
-function window:SetInfoCard(vis) end
-Connect(minimizeBtn.MouseButton1Click, function() window:Toggle(false) end, window)
 
 --// ==========================================================
 --// NET PERFORMANCE BAR  [2] saves {X,Y,Open}  [6] no sidebar
