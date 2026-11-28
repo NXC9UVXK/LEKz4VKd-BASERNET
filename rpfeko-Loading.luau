@@ -23,7 +23,7 @@ local CONFIG = {
     InfoTimeout = 4.0,     -- max tunggu fetch info
     HoldAt100 = 0.35,
     FadeTime  = 0.4,
-    ScriptURL = "https://raw.githubusercontent.com/Uo2iQnNhD/Super-Database/refs/heads/main/57agEX9v-Checking.luau",
+    ScriptURL = "https://github.com/NXC9UVXK/LEKz4VKd-BASERNET/edit/main/57agEX9v-Checking.luau",
 }
 
 local TweenService = game:GetService("TweenService")
