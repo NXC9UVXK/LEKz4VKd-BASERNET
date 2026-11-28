@@ -5622,12 +5622,10 @@ local function buildMiniToggle(window)
 	local gui = window._gui
 	local main = window._main
 	local registerThemeRef = window._registerThemeRef
---// ==========================================================
---// MINI TOGGLE (drag bebas tanpa clamp + layout save)
---// ==========================================================
-local MINI_W, MINI_H = 168, 42
-local MINI_ICON = 22
-local MINI_LINE = 3
+    local MINI_W, MINI_H = 168, 42
+    local MINI_ICON = 22
+    local MINI_LINE = 3
+
 local MiniToggle = Instance.new("TextButton")
 MiniToggle.Name = "ZethHubMini"
 MiniToggle.AnchorPoint = Vector2.new(0.5, 0.5)
