@@ -7051,7 +7051,7 @@ local function buildHomeTab(window, config)
 		soonMsg.Size = UDim2.new(1, 0, 0, 12)
 		soonMsg.Position = UDim2.new(0, 0, 1, -12)
 		soonMsg.BackgroundTransparency = 1
-		soonMsg.Text = "Our website is under maintenance. Stay tuned!"
+		soonMsg.Text = ""
 		soonMsg.TextColor3 = Theme.SubText
 		soonMsg.TextSize = 10
 		soonMsg.Font = Enum.Font.Gotham
