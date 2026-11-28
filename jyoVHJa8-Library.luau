@@ -2277,6 +2277,9 @@ end
 --// [5]  Default window 660x460, resize clamp 540x380..1100x760
 --// [6]  Sidebar has NO Ping/FPS (only NetBar + Home keep them)
 --// [8]  Search popup renders SECTION HEADERS per element type
+--// [8F] SEARCH FIX: popup parented to MAIN at a STATIC local
+--//      position BELOW the search bar -> can never cover the
+--//      input; height clamped; click-outside / Escape closes.
 --// [9]  Tabs queue into window._tabQueue; _PlayIntro (PART 5)
 --//      reveals them one-by-one. Window itself pops in scaled.
 --// [11] Tooltip: multiline (\n), auto width/height, screen-clamped
@@ -2452,9 +2455,6 @@ function Library:_BuildWindowChrome(window, config)
 
 	--// ==========================================================
 	--// [11] TOOLTIP — multiline, auto-size, clamped to viewport
-	--// Supports "\n". Width capped at 260px, height grows with
-	--// wrapped lines, and it flips side near screen edges so the
-	--// text can never leave the screen / frame.
 	--// ==========================================================
 	do
 		local TT_MAX_W = 260
@@ -2914,7 +2914,7 @@ function Library:_BuildWindowChrome(window, config)
 end
 
 --// ==========================================================
---// WINDOW LAYOUT (sidebar [6] / search [8] / content /
+--// WINDOW LAYOUT (sidebar [6] / search [8][8F] / content /
 --// keybind list / drag + resize [2][5])
 --// ==========================================================
 function Library:_BuildWindowLayout(window, config)
@@ -3038,7 +3038,7 @@ function Library:_BuildWindowLayout(window, config)
 	window._container = container
 	local containerList = Instance.new("UIListLayout")
 	containerList.SortOrder = Enum.SortOrder.LayoutOrder
-	containerList.Padding = UDim.new(0, 8)
+	containerList.Padding = UDim2.new(0, 8)
 	containerList.Parent = container
 	local containerPad = Instance.new("UIPadding")
 	containerPad.PaddingBottom = UDim.new(0, 16)
@@ -3046,11 +3046,20 @@ function Library:_BuildWindowLayout(window, config)
 
 	--// ==========================================================
 	--// [8] SEARCH RESULTS POPUP — SECTIONED BY ELEMENT TYPE
+	--// [8F] FIX: parented to MAIN with a STATIC local position
+	--// directly BELOW the search bar. It can no longer cover the
+	--// input, so you can keep typing / refining the query.
+	--// Height is clamped to the window; click-outside closes.
 	--// ==========================================================
 	do
+		local POPUP_X = 4
+		local POPUP_Y = TOPBAR_H + SIDE_PAD + SEARCH_H + 4
+		local POPUP_W = 240
+
 		local searchResults = Instance.new("ScrollingFrame")
 		searchResults.Name = "SearchResults"
-		searchResults.Size = UDim2.new(0, 240, 0, 0)
+		searchResults.Size = UDim2.new(0, POPUP_W, 0, 0)
+		searchResults.Position = UDim2.new(0, POPUP_X, 0, POPUP_Y)
 		searchResults.BackgroundColor3 = Theme.Element
 		searchResults.BackgroundTransparency = 0.02
 		searchResults.BorderSizePixel = 0
@@ -3060,7 +3069,7 @@ function Library:_BuildWindowLayout(window, config)
 		searchResults.CanvasSize = UDim2.new(0, 0, 0, 0)
 		searchResults.Visible = false
 		searchResults.ZIndex = 250
-		searchResults.Parent = gui
+		searchResults.Parent = main
 		Corner(searchResults, 8)
 		registerThemeRef(searchResults, "BackgroundColor3", "Element")
 		local searchResStroke = Stroke(searchResults, Theme.Border, 1.5)
@@ -3071,6 +3080,11 @@ function Library:_BuildWindowLayout(window, config)
 		searchResultList.Padding = UDim.new(0, 4)
 		searchResultList.Parent = searchResults
 
+		local function popupMaxHeight()
+			local mh = main.AbsoluteSize.Y - POPUP_Y - 8
+			return math.max(96, mh)
+		end
+
 		local function clearSearchResults()
 			for _, c in ipairs(searchResults:GetChildren()) do
 				if c.Name == "SearchResult" or c.Name == "SearchSection" or c.Name == "EmptyResult" then
@@ -3080,7 +3094,7 @@ function Library:_BuildWindowLayout(window, config)
 		end
 		local function closeSearchResults()
 			searchResults.Visible = false
-			searchResults.Size = UDim2.new(0, 0, 0, 0)
+			searchResults.Size = UDim2.new(0, POPUP_W, 0, 0)
 		end
 		window._closeSearchResults = closeSearchResults
 
@@ -3211,7 +3225,6 @@ function Library:_BuildWindowLayout(window, config)
 			local query = searchInput.Text or ""
 			if #query < 1 then closeSearchResults() return end
 			local groups = Library:SearchGrouped(query)
-			local width = math.max(230, searchBar.AbsoluteSize.X)
 			local shown, headers, order = 0, 0, 0
 			for _, group in ipairs(groups) do
 				if shown >= MAX_ITEMS then break end
@@ -3225,6 +3238,7 @@ function Library:_BuildWindowLayout(window, config)
 					shown += 1
 				end
 			end
+			local h
 			if shown == 0 then
 				local empty = Instance.new("TextLabel")
 				empty.Name = "EmptyResult"
@@ -3238,26 +3252,38 @@ function Library:_BuildWindowLayout(window, config)
 				empty.TextYAlignment = Enum.TextYAlignment.Center
 				empty.ZIndex = 251
 				empty.Parent = searchResults
-				searchResults.Size = UDim2.new(0, width, 0, 36)
+				h = 36
 			else
 				local total = headers + shown
-				local h = headers * 18 + shown * 30 + math.max(0, total - 1) * 4 + 10
-				searchResults.Size = UDim2.new(0, width, 0, math.min(280, h))
+				h = headers * 18 + shown * 30 + math.max(0, total - 1) * 4 + 10
 			end
+			searchResults.Size = UDim2.new(0, POPUP_W, 0, math.min(h, popupMaxHeight()))
 			searchResults.Visible = true
 		end
 
 		Connect(searchInput:GetPropertyChangedSignal("Text"), updateSearchResults, window)
-		Connect(RunService.RenderStepped, function()
-			if searchResults.Visible and searchBar.Parent then
-				searchResults.Position = UDim2.new(0, searchBar.AbsolutePosition.X, 0, searchBar.AbsolutePosition.Y + searchBar.AbsoluteSize.Y + 4)
-			end
+		Connect(main:GetPropertyChangedSignal("AbsoluteSize"), function()
+			if searchResults.Visible then updateSearchResults() end
 		end, window)
 		Connect(UserInputService.InputBegan, function(inp, gp)
 			if gp then return end
 			if inp.KeyCode == Enum.KeyCode.Escape then
 				closeSearchResults()
 				pcall(function() searchInput:ReleaseFocus() end)
+				return
+			end
+			--// [8F] click outside popup & outside search bar -> close
+			if searchResults.Visible and isPressInput(inp) then
+				local mp = inp.Position
+				local p0 = searchResults.AbsolutePosition
+				local p1 = p0 + searchResults.AbsoluteSize
+				local s0 = searchBar.AbsolutePosition
+				local s1 = s0 + searchBar.AbsoluteSize
+				local inPopup = mp.X >= p0.X and mp.X <= p1.X and mp.Y >= p0.Y and mp.Y <= p1.Y
+				local inBar = mp.X >= s0.X and mp.X <= s1.X and mp.Y >= s0.Y and mp.Y <= s1.Y
+				if not inPopup and not inBar then
+					closeSearchResults()
+				end
 			end
 		end, window)
 	end
@@ -3366,8 +3392,6 @@ function Library:_BuildWindowLayout(window, config)
 
 	--// ==========================================================
 	--// DRAG + RESIZE  [2][5]
-	--// Resize saves W/H too; every drag/resize end marks layout
-	--// dirty so AutoSave persists positions 2s later.
 	--// ==========================================================
 	do
 		local resizeHandle = Instance.new("TextButton")
@@ -3552,7 +3576,7 @@ function Library._CreateTabImpl(window, name, icon)
 	tabContent.Parent = container
 	local tabList = Instance.new("UIListLayout")
 	tabList.SortOrder = Enum.SortOrder.LayoutOrder
-	tabList.Padding = UDim.new(0, 8)
+	tabList.Padding = UDim2.new(0, 8)
 	tabList.Parent = tabContent
 
 	local tab = { content = tabContent, btn = btn, ind = ind, window = window, name = name }
@@ -3979,7 +4003,6 @@ function Library._CreateTabImpl(window, name, icon)
 		hit.Text = ""
 		hit.AutoButtonColor = false
 		hit.Parent = f
-
 		local step = tonumber(cfg.Step) or 1
 		if step <= 0 then step = 1 end
 		local function snap(x)
