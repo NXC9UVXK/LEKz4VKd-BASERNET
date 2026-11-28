@@ -1,7 +1,6 @@
---[[ MONKE HUB V3.5 - Fixed bottom clipping & corner poke
-     [FIX 1] Mini-box: drag bebas, clamp saat dilepas
-     [FIX 2] Close: konfirmasi Yes/No sebelum destroy
-]]
+--[[ MONKE HUB V3.5 - FIX: Mini-box free drag (clamp) + Close Confirm (Yes/No) ]]
+--[[ STEP 1/2 : Core + Notify + CreateWindow s/d CreateTab ]]
+--[[ GABUNGKAN STEP 1/2 + STEP 2/2 JADI SATU SCRIPT, LALU EXECUTE ]]
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -155,6 +154,7 @@ function Library:CreateWindow(config)
 	gui.Name = "MonkeHubV3"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 998
+	gui.IgnoreGuiInset = true --// [FIX 1] koordinat input = koordinat GUI, drag mini akurat (tidak loncat 36px)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	pcall(function() gui.Parent = game:GetService("CoreGui") end)
 	if not gui.Parent then gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
@@ -243,7 +243,9 @@ function Library:CreateWindow(config)
 
 	-- Dragging window
 	local dragging, dragStart, dragOrig
+	local confirmOpen = false --// [FIX 2] status modal konfirmasi close (diisi di STEP 2)
 	topbar.InputBegan:Connect(function(inp)
+		if confirmOpen then return end --// [FIX 2] kunci drag saat modal terbuka
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 			dragging = true; dragStart = inp.Position; dragOrig = window.offset
 		end
@@ -252,6 +254,7 @@ function Library:CreateWindow(config)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then dragging = false end
 	end)
 	UserInputService.InputChanged:Connect(function(inp)
+		if confirmOpen then dragging = false return end --// [FIX 2]
 		if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
 			local d = inp.Position - dragStart
 			local vp = workspace.CurrentCamera.ViewportSize
@@ -262,7 +265,7 @@ function Library:CreateWindow(config)
 		end
 	end)
 
-	-- Sidebar
+	-- Sidebar (FIX V3.4: corner sendiri agar siku tidak menonjol keluar lengkungan window)
 	local sidebar = Instance.new("Frame")
 	sidebar.Size = UDim2.new(0, 150, 1, -46)
 	sidebar.Position = UDim2.new(0, 0, 0, 46)
@@ -271,6 +274,7 @@ function Library:CreateWindow(config)
 	sidebar.ZIndex = 41
 	sidebar.Parent = main
 	Corner(sidebar, 10)
+	-- Strip penutup: membuat sudut ATAS sidebar tetap siku rapi (menyatu dengan topbar)
 	local sideTop = Instance.new("Frame")
 	sideTop.Size = UDim2.new(1, 0, 0, 12)
 	sideTop.Position = UDim2.new(0, 0, 0, 46)
@@ -284,7 +288,7 @@ function Library:CreateWindow(config)
 	sideList.Parent = sidebar
 	Pad(sidebar, 10, 8, 10, 8)
 
-	-- Content
+	-- Content (FIX V3.4: inset bawah 12px agar elemen terakhir tidak terpotong border)
 	local content = Instance.new("ScrollingFrame")
 	content.Size = UDim2.new(1, -150, 1, -58)
 	content.Position = UDim2.new(0, 150, 0, 46)
@@ -313,6 +317,7 @@ function Library:CreateWindow(config)
 	spacer.BackgroundTransparency = 1
 	spacer.Parent = container
 
+	-- FIX V3.3: forward declaration agar info card bisa diakses window:Toggle
 	local info = nil
 
 	--// Tabs
@@ -897,12 +902,21 @@ function Library:CreateWindow(config)
 
 		return tab
 	end
+	--// AKHIR STEP 1/2 -- CreateWindow BELUM ditutup.
+	--// TEMPEL STEP 2/2 TEPAT DI BAWAH BARIS INI. JANGAN EXECUTE DULU.
+	--// ==========================================================
+	--// STEP 2/2 : Mini-box free drag (clamp) + Close Confirm (Yes/No)
+	--// + Toggle Window + Info Card + return window / return Library
+	--// TEMPEL TEPAT DI BAWAH STEP 1. SETELAH INI SCRIPT SELESAI.
+	--// ==========================================================
 
-	--// Mini Show/Hide Box
+	--// Mini Show/Hide Box [FIX 1: drag bebas ke mana saja + clamp]
+	local MINI_SIZE = 50
+	local MINI_MARGIN = 4
 	local MiniToggle = Instance.new("TextButton")
 	MiniToggle.AnchorPoint = Vector2.new(0.5, 0.5)
 	MiniToggle.Position = UDim2.new(0, 37, 0.5, 0)
-	MiniToggle.Size = UDim2.new(0, 50, 0, 50)
+	MiniToggle.Size = UDim2.new(0, MINI_SIZE, 0, MINI_SIZE)
 	MiniToggle.BackgroundColor3 = Theme.Background
 	MiniToggle.BorderSizePixel = 0
 	MiniToggle.Text = ""
@@ -937,17 +951,25 @@ function Library:CreateWindow(config)
 			Tween(iconLines[3], .3, {BackgroundTransparency = 0, Size = UDim2.new(0, 22, 0, 3), Position = UDim2.new(0.5, 0, 0.5, 8), Rotation = 0})
 		end
 	end
-	--// [FIX 1] clamp pakai posisi absolute (aman utk scale awal), dipanggil HANYA saat lepas
+
+	--// [FIX 1] clamp pakai setengah lebar & tinggi ASLI (bukan cuma X)
+	local function miniHalf()
+		local sz = MiniToggle.AbsoluteSize
+		local w = (sz.X > 0) and sz.X or MINI_SIZE
+		local h = (sz.Y > 0) and sz.Y or MINI_SIZE
+		return w / 2, h / 2
+	end
 	local function clampMini()
 		local cam = workspace.CurrentCamera
-		local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
-		local size = MiniToggle.AbsoluteSize
-		local halfW, halfH = size.X / 2, size.Y / 2
-		local center = MiniToggle.AbsolutePosition + size / 2
-		local x = math.clamp(center.X, halfW + 4, vp.X - halfW - 4)
-		local y = math.clamp(center.Y, halfH + 4, vp.Y - halfH - 4)
+		if not cam or not MiniToggle.Parent then return end
+		local vp = cam.ViewportSize
+		local hw, hh = miniHalf()
+		local center = MiniToggle.AbsolutePosition + MiniToggle.AbsoluteSize / 2
+		local x = math.clamp(center.X, hw + MINI_MARGIN, math.max(hw + MINI_MARGIN, vp.X - hw - MINI_MARGIN))
+		local y = math.clamp(center.Y, hh + MINI_MARGIN, math.max(hh + MINI_MARGIN, vp.Y - hh - MINI_MARGIN))
 		MiniToggle.Position = UDim2.new(0, x, 0, y)
 	end
+
 	local mDrag, mStart, mMoved = false, nil, 0
 	local mOrigX, mOrigY = 0, 0
 	MiniToggle.InputBegan:Connect(function(inp)
@@ -956,30 +978,178 @@ function Library:CreateWindow(config)
 			mStart = inp.Position
 			local center = MiniToggle.AbsolutePosition + MiniToggle.AbsoluteSize / 2
 			mOrigX, mOrigY = center.X, center.Y
+			--// [FIX 1] normalisasi scale -> offset saat mulai drag (anti loncat)
+			MiniToggle.Position = UDim2.new(0, mOrigX, 0, mOrigY)
 		end
 	end)
 	MiniToggle.MouseButton1Click:Connect(function()
-		if mMoved > 8 then return end
+		if mMoved > 8 then return end --// drag bukan klik
 		window:Toggle()
 	end)
-	--// [FIX 1] drag BEBAS (tanpa clamp saat geser)
 	UserInputService.InputChanged:Connect(function(inp)
 		if mDrag and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
 			local d = inp.Position - mStart
 			mMoved = math.max(mMoved, math.abs(d.X) + math.abs(d.Y))
-			MiniToggle.Position = UDim2.new(0, mOrigX + d.X, 0, mOrigY + d.Y)
+			local cam = workspace.CurrentCamera
+			if not cam then return end
+			local vp = cam.ViewportSize
+			local hw, hh = miniHalf()
+			--// [FIX 1] bebas ke mana saja, tapi selalu tertahan di dalam layar
+			local x = math.clamp(mOrigX + d.X, hw + MINI_MARGIN, math.max(hw + MINI_MARGIN, vp.X - hw - MINI_MARGIN))
+			local y = math.clamp(mOrigY + d.Y, hh + MINI_MARGIN, math.max(hh + MINI_MARGIN, vp.Y - hh - MINI_MARGIN))
+			MiniToggle.Position = UDim2.new(0, x, 0, y)
 		end
 	end)
-	--// [FIX 1] clamp HANYA saat dilepas setelah geser
 	UserInputService.InputEnded:Connect(function(inp)
-		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			if mDrag and mMoved > 8 then clampMini() end
-			mDrag = false
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then mDrag = false end
+	end)
+	--// [FIX 1] re-clamp saat resolusi / viewport berubah (rotate HP, resize window)
+	local function hookViewport()
+		local cam = workspace.CurrentCamera
+		if cam then
+			cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+				task.defer(clampMini)
+			end)
 		end
+	end
+	hookViewport()
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+		task.defer(function() hookViewport() clampMini() end)
 	end)
 
-	--// Toggle Window (info card sync)
+	--// ==========================================================
+	--// [FIX 2] CLOSE CONFIRM: "Are you sure want destroy this Interface?"
+	--// YES = eksekusi destroy | NO = hilangkan action (window aman)
+	--// confirmOpen sudah dideklarasikan di STEP 1 (guard drag topbar).
+	--// ==========================================================
+	local confirmBlocker, confirmModal = nil, nil
+	local function destroyConfirm()
+		if confirmBlocker then pcall(function() confirmBlocker:Destroy() end) confirmBlocker = nil end
+		if confirmModal then pcall(function() confirmModal:Destroy() end) confirmModal = nil end
+		confirmOpen = false
+	end
+	local function showCloseConfirm()
+		if confirmOpen then return end
+		confirmOpen = true
+		dragging = false
+
+		--// Blocker: menutup seluruh window, menyerap klik di luar modal
+		confirmBlocker = Instance.new("TextButton")
+		confirmBlocker.Name = "ConfirmBlocker"
+		confirmBlocker.Size = UDim2.new(1, 0, 1, 0)
+		confirmBlocker.BackgroundColor3 = Color3.new(0, 0, 0)
+		confirmBlocker.BackgroundTransparency = 0.45
+		confirmBlocker.BorderSizePixel = 0
+		confirmBlocker.Text = ""
+		confirmBlocker.AutoButtonColor = false
+		confirmBlocker.ZIndex = 90
+		confirmBlocker.Parent = main
+
+		--// Modal
+		confirmModal = Instance.new("Frame")
+		confirmModal.Name = "CloseConfirm"
+		confirmModal.AnchorPoint = Vector2.new(0.5, 0.5)
+		confirmModal.Position = UDim2.new(0.5, 0, 0.5, 0)
+		confirmModal.Size = UDim2.new(0, 300, 0, 150)
+		confirmModal.BackgroundColor3 = Theme.Sidebar
+		confirmModal.BorderSizePixel = 0
+		confirmModal.ZIndex = 91
+		confirmModal.Parent = main
+		Corner(confirmModal, 10)
+		registerRGB(Stroke(confirmModal, Color3.new(1,1,1), 2))
+		local mScale = Instance.new("UIScale")
+		mScale.Scale = 0.9
+		mScale.Parent = confirmModal
+		Tween(mScale, .2, {Scale = 1}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+		local cTitle = Instance.new("TextLabel")
+		cTitle.Size = UDim2.new(1, -32, 0, 20)
+		cTitle.Position = UDim2.new(0, 16, 0, 14)
+		cTitle.BackgroundTransparency = 1
+		cTitle.Text = "Destroy Interface?"
+		cTitle.TextColor3 = Theme.Text
+		cTitle.TextSize = 15
+		cTitle.Font = Enum.Font.GothamBold
+		cTitle.TextXAlignment = Enum.TextXAlignment.Left
+		cTitle.ZIndex = 92
+		cTitle.Parent = confirmModal
+
+		local cSub = Instance.new("TextLabel")
+		cSub.Size = UDim2.new(1, -32, 0, 34)
+		cSub.Position = UDim2.new(0, 16, 0, 38)
+		cSub.BackgroundTransparency = 1
+		cSub.Text = "Are you sure want destroy this Interface?"
+		cSub.TextColor3 = Theme.SubText
+		cSub.TextSize = 12
+		cSub.Font = Enum.Font.Gotham
+		cSub.TextXAlignment = Enum.TextXAlignment.Left
+		cSub.TextYAlignment = Enum.TextYAlignment.Top
+		cSub.TextWrapped = true
+		cSub.ZIndex = 92
+		cSub.Parent = confirmModal
+
+		local btnRow = Instance.new("Frame")
+		btnRow.Size = UDim2.new(1, -32, 0, 32)
+		btnRow.Position = UDim2.new(0, 16, 1, -46)
+		btnRow.BackgroundTransparency = 1
+		btnRow.ZIndex = 92
+		btnRow.Parent = confirmModal
+		local rowLayout = Instance.new("UIListLayout")
+		rowLayout.FillDirection = Enum.FillDirection.Horizontal
+		rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		rowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		rowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+		rowLayout.Padding = UDim.new(0, 10)
+		rowLayout.Parent = btnRow
+
+		--// NO = hilangkan action
+		local noBtn = Instance.new("TextButton")
+		noBtn.Size = UDim2.new(0, 80, 0, 32)
+		noBtn.BackgroundColor3 = Theme.Element
+		noBtn.BorderSizePixel = 0
+		noBtn.Text = "No"
+		noBtn.TextColor3 = Theme.Text
+		noBtn.TextSize = 13
+		noBtn.Font = Enum.Font.GothamMedium
+		noBtn.AutoButtonColor = false
+		noBtn.LayoutOrder = 1
+		noBtn.ZIndex = 93
+		noBtn.Parent = btnRow
+		Corner(noBtn, 7)
+		Stroke(noBtn, Theme.Border, 1)
+		noBtn.MouseEnter:Connect(function() Tween(noBtn, .15, {BackgroundColor3 = Theme.ElementHover}) end)
+		noBtn.MouseLeave:Connect(function() Tween(noBtn, .15, {BackgroundColor3 = Theme.Element}) end)
+		noBtn.MouseButton1Click:Connect(function()
+			destroyConfirm()
+		end)
+
+		--// YES = eksekusi perintah destroy
+		local yesBtn = Instance.new("TextButton")
+		yesBtn.Size = UDim2.new(0, 80, 0, 32)
+		yesBtn.BackgroundColor3 = Color3.fromRGB(225, 70, 70)
+		yesBtn.BorderSizePixel = 0
+		yesBtn.Text = "Yes"
+		yesBtn.TextColor3 = Color3.new(1, 1, 1)
+		yesBtn.TextSize = 13
+		yesBtn.Font = Enum.Font.GothamBold
+		yesBtn.AutoButtonColor = false
+		yesBtn.LayoutOrder = 2
+		yesBtn.ZIndex = 93
+		yesBtn.Parent = btnRow
+		Corner(yesBtn, 7)
+		yesBtn.MouseEnter:Connect(function() Tween(yesBtn, .15, {BackgroundColor3 = Color3.fromRGB(255, 95, 95)}) end)
+		yesBtn.MouseLeave:Connect(function() Tween(yesBtn, .15, {BackgroundColor3 = Color3.fromRGB(225, 70, 70)}) end)
+		yesBtn.MouseButton1Click:Connect(function()
+			destroyConfirm()
+			Tween(main, .25, {Size = UDim2.new(0, 0, 0, 0)}, Enum.EasingStyle.Quint, Enum.EasingDirection.In).Completed:Connect(function()
+				gui:Destroy()
+			end)
+		end)
+	end
+
+	--// Toggle Window (info card sync + bersih-bersih modal)
 	function window:Toggle(force)
+		destroyConfirm() --// modal tidak ditinggal nyangkut saat hide/show
 		local open = (force ~= nil) and force or not Library.Open
 		Library.Open = open
 		if info then info.Visible = open end
@@ -999,92 +1169,16 @@ function Library:CreateWindow(config)
 	end
 
 	minimizeBtn.MouseButton1Click:Connect(function() window:Toggle(false) end)
-
-	--// [FIX 2] CLOSE CONFIRMATION : Yes = destroy, No = tutup modal
-	local confirmOpen = false
-	local blocker = Instance.new("TextButton")
-	blocker.Name = "ConfirmBlocker"
-	blocker.Size = UDim2.new(1, 0, 1, 0)
-	blocker.BackgroundColor3 = Color3.new(0, 0, 0)
-	blocker.BackgroundTransparency = 0.45
-	blocker.BorderSizePixel = 0
-	blocker.ZIndex = 90
-	blocker.AutoButtonColor = false
-	blocker.Text = ""
-	blocker.Visible = false
-	blocker.Parent = main
-
-	local box = Instance.new("Frame")
-	box.Name = "ConfirmBox"
-	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	box.Position = UDim2.new(0.5, 0, 0.5, 0)
-	box.Size = UDim2.new(0, 300, 0, 150)
-	box.BackgroundColor3 = Theme.Background
-	box.BorderSizePixel = 0
-	box.ZIndex = 91
-	box.Visible = false
-	box.Parent = main
-	Corner(box, 10)
-	registerRGB(Stroke(box, Color3.new(1, 1, 1), 2))
-
-	local cTitle = Instance.new("TextLabel")
-	cTitle.Size = UDim2.new(1, -24, 0, 50)
-	cTitle.Position = UDim2.new(0, 12, 0, 12)
-	cTitle.BackgroundTransparency = 1
-	cTitle.Text = "Are you sure want destroy this Interface?"
-	cTitle.TextColor3 = Theme.Text
-	cTitle.TextSize = 15
-	cTitle.Font = Enum.Font.GothamBold
-	cTitle.TextWrapped = true
-	cTitle.TextYAlignment = Enum.TextYAlignment.Top
-	cTitle.ZIndex = 92
-	cTitle.Parent = box
-
-	local function makeConfirmBtn(text, xOff, color)
-		local b = Instance.new("TextButton")
-		b.Size = UDim2.new(0, 120, 0, 32)
-		b.Position = UDim2.new(0.5, xOff, 1, -44)
-		b.BackgroundColor3 = color
-		b.BorderSizePixel = 0
-		b.Text = text
-		b.TextColor3 = Theme.Text
-		b.TextSize = 14
-		b.Font = Enum.Font.GothamBold
-		b.AutoButtonColor = false
-		b.ZIndex = 92
-		b.Parent = box
-		Corner(b, 6)
-		return b
-	end
-	local yesBtn = makeConfirmBtn("Yes", -130, Color3.fromRGB(150, 35, 35))
-	local noBtn = makeConfirmBtn("No", 10, Theme.Element)
-	yesBtn.MouseEnter:Connect(function() Tween(yesBtn, .15, {BackgroundColor3 = Color3.fromRGB(190, 55, 55)}) end)
-	yesBtn.MouseLeave:Connect(function() Tween(yesBtn, .15, {BackgroundColor3 = Color3.fromRGB(150, 35, 35)}) end)
-	noBtn.MouseEnter:Connect(function() Tween(noBtn, .15, {BackgroundColor3 = Theme.ElementHover}) end)
-	noBtn.MouseLeave:Connect(function() Tween(noBtn, .15, {BackgroundColor3 = Theme.Element}) end)
-
-	local function closeConfirm()
-		confirmOpen = false
-		blocker.Visible = false
-		box.Visible = false
-	end
-	yesBtn.MouseButton1Click:Connect(function()
-		closeConfirm()
-		-- eksekusi perintah destroy (sama seperti sebelumnya)
-		Tween(main, .25, {Size = UDim2.new(0, 0, 0, 0)}).Completed:Connect(function() gui:Destroy() end)
-	end)
-	noBtn.MouseButton1Click:Connect(closeConfirm)
-	blocker.MouseButton1Click:Connect(closeConfirm)
-
-	closeBtn.MouseButton1Click:Connect(function()
-		if confirmOpen then return end
-		confirmOpen = true
-		blocker.Visible = true
-		box.Visible = true
-	end)
+	--// [FIX 2] close TIDAK langsung destroy — lewat konfirmasi dulu
+	closeBtn.MouseButton1Click:Connect(function() showCloseConfirm() end)
 
 	UserInputService.InputBegan:Connect(function(inp, gp)
 		if gp then return end
+		if confirmOpen then
+			--// Escape = cancel (sama seperti No)
+			if inp.KeyCode == Enum.KeyCode.Escape then destroyConfirm() end
+			return
+		end
 		if inp.KeyCode == Library.ToggleKey then window:Toggle() end
 	end)
 
@@ -1155,7 +1249,14 @@ function Library:CreateWindow(config)
 	end)
 
 	setMiniIcon(true)
+	task.defer(clampMini) --// pastikan mini on-screen sejak awal (terutama HP)
 	return window
 end
 
 return Library
+--// ==========================================================
+--// MONKE HUB V3.5 SELESAI — STEP 1/2 + STEP 2/2 = SATU SCRIPT
+--// [FIX 1] Mini-box drag bebas + clamp (IgnoreGuiInset, normalize,
+--//         clamp W/H asli, re-clamp saat viewport berubah)
+--// [FIX 2] Close confirm: Yes = destroy, No/Escape = batal
+--// ==========================================================
