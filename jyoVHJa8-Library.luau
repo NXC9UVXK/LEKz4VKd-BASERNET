@@ -2264,9 +2264,6 @@ end
 --// END OF PART 2/5
 --// PASTE PART 3/5 DIRECTLY BELOW THIS LINE. DO NOT EXECUTE YET.
 --// PART 3 = Window chrome, adaptive multiline tooltip [11],
---//          sidebar without Ping/FPS [6], sectioned search [8],
---//          660x460 window [5], CreateTab + intro queue [9],
---//          Section / Label / Paragraph / Toggle / Slider.
 --// ==========================================================
 
 --// ==========================================================
@@ -2280,6 +2277,8 @@ end
 --// [8F] SEARCH FIX: popup parented to MAIN at a STATIC local
 --//      position BELOW the search bar -> can never cover the
 --//      input; height clamped; click-outside / Escape closes.
+--// [FX] containerList.Padding = UDim.new(0, 8)  (was UDim2 ->
+--//      "Unable to assign property Padding. UDim expected")
 --// [9]  Tabs queue into window._tabQueue; _PlayIntro (PART 5)
 --//      reveals them one-by-one. Window itself pops in scaled.
 --// [11] Tooltip: multiline (\n), auto width/height, screen-clamped
@@ -3038,7 +3037,9 @@ function Library:_BuildWindowLayout(window, config)
 	window._container = container
 	local containerList = Instance.new("UIListLayout")
 	containerList.SortOrder = Enum.SortOrder.LayoutOrder
-	containerList.Padding = UDim2.new(0, 8)
+	--// [FX] FIX: UIListLayout.Padding expects UDim, NOT UDim2.
+	--// (old code: UDim2.new(0, 8) -> runtime error, window never built)
+	containerList.Padding = UDim.new(0, 8)
 	containerList.Parent = container
 	local containerPad = Instance.new("UIPadding")
 	containerPad.PaddingBottom = UDim.new(0, 16)
@@ -3576,7 +3577,7 @@ function Library._CreateTabImpl(window, name, icon)
 	tabContent.Parent = container
 	local tabList = Instance.new("UIListLayout")
 	tabList.SortOrder = Enum.SortOrder.LayoutOrder
-	tabList.Padding = UDim2.new(0, 8)
+	tabList.Padding = UDim.new(0, 8)
 	tabList.Parent = tabContent
 
 	local tab = { content = tabContent, btn = btn, ind = ind, window = window, name = name }
@@ -4071,18 +4072,6 @@ function Library._CreateTabImpl(window, name, icon)
 	--// PART 4/5 — TAB IMPLEMENTATION (SECOND HALF)
 	--// Continues Library._CreateTabImpl from PART 3.
 	--// Paste directly below PART 3. DO NOT execute yet.
-	--//
-	--// Covers:
-	--// [1] Textbox / Input auto-shrink font + AtEnd truncate
-	--// [4] ColorPicker: live RGB + HEX boxes (editable, parsed)
-	--// [NEW] ColorPicker: divider line + COPY RGB / COPY HEX buttons
-	--//       Layout:
-	--//         [Color Picker header]
-	--//         [SV pad] [hue bar] [preset grid]
-	--//         ---------- divider ----------
-	--//         [RGB input]  [HEX input]
-	--//         [COPY RGB]   [COPY HEX]
-	--// [3] Each element = its own closure; heavy blocks use do...end
 	--// ==========================================================
 
 	--// Shared truncation helper for value labels
