@@ -4052,6 +4052,13 @@ function Library._CreateTabImpl(window, name, icon)
 	--// Covers:
 	--// [1] Textbox / Input auto-shrink font + AtEnd truncate
 	--// [4] ColorPicker: live RGB + HEX boxes (editable, parsed)
+	--// [NEW] ColorPicker: divider line + COPY RGB / COPY HEX buttons
+	--//       Layout:
+	--//         [Color Picker header]
+	--//         [SV pad] [hue bar] [preset grid]
+	--//         ---------- divider ----------
+	--//         [RGB input]  [HEX input]
+	--//         [COPY RGB]   [COPY HEX]
 	--// [3] Each element = its own closure; heavy blocks use do...end
 	--// ==========================================================
 
@@ -4623,6 +4630,7 @@ function Library._CreateTabImpl(window, name, icon)
 			local ac = col or window.accent
 			if isOn then
 				Tween(row.box, .15, {BackgroundColor3 = ac})
+				row.box.BackgroundTransparency = 0
 				row.check.ImageTransparency = 0
 				row.check.ImageColor3 = contrastOn(ac)
 				Tween(row.lbl, .15, {TextColor3 = Theme.Text})
@@ -4912,7 +4920,7 @@ function Library._CreateTabImpl(window, name, icon)
 		return obj
 	end
 
-	--// ---------- COLOR PICKER  [4] RGB + HEX inputs ----------
+	--// ---------- COLOR PICKER  [4] + DIVIDER + COPY BUTTONS ----------
 	function tab:CreateColorPicker(cfg)
 		cfg = cfg or {}
 		local startCol = (typeof(cfg.Default) == "Color3" and cfg.Default) or Color3.fromRGB(255, 80, 80)
@@ -4956,6 +4964,8 @@ function Library._CreateTabImpl(window, name, icon)
 		Stroke(swatch, Color3.new(1, 1, 1), 1).Transparency = .75
 
 		--// Layout metrics
+		--// header -> SV pad -> hue bar -> preset grid
+		--// -> DIVIDER -> [RGB][HEX] -> [COPY RGB][COPY HEX]
 		local padTop = H_ELEMENT + 6
 		local svH = 84
 		local hueH = 12
@@ -4974,9 +4984,12 @@ function Library._CreateTabImpl(window, name, icon)
 		local gridH = gridRows * (gridCell + gridPad) - gridPad
 		local hueY = padTop + svH + 6
 		local gridY = hueY + hueH + 6
-		local codeY = gridY + gridH + 8
+		local dividerY = gridY + gridH + 8
+		local codeY = dividerY + 9
 		local codeH = 34
-		local openH = codeY + codeH + 8
+		local copyY = codeY + codeH + 6
+		local copyH = 24
+		local openH = copyY + copyH + 8
 
 		--// Saturation / Value pad
 		local svPad = Instance.new("Frame")
@@ -5065,6 +5078,32 @@ function Library._CreateTabImpl(window, name, icon)
 		grid.Parent = gridFrame
 
 		--// ======================================================
+		--// [NEW] DIVIDER — separates presets from the code section
+		--// ======================================================
+		do
+			local divider = Instance.new("Frame")
+			divider.Name = "PickerDivider"
+			divider.Size = UDim2.new(1, -16, 0, 2)
+			divider.Position = UDim2.new(0, 8, 0, dividerY)
+			divider.BackgroundColor3 = window.accent
+			divider.BackgroundTransparency = 0.35
+			divider.BorderSizePixel = 0
+			divider.Parent = f
+			Corner(divider, 99)
+			local dg = Instance.new("UIGradient")
+			dg.Transparency = NumberSequence.new{
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.12, 0),
+				NumberSequenceKeypoint.new(0.88, 0),
+				NumberSequenceKeypoint.new(1, 1),
+			}
+			dg.Parent = divider
+			window:onAccent(function(c)
+				if divider.Parent then divider.BackgroundColor3 = c end
+			end)
+		end
+
+		--// ======================================================
 		--// [4] RGB + HEX CODE BOXES (live while dragging, editable)
 		--// ======================================================
 		local rgbBox, hexBox
@@ -5117,18 +5156,96 @@ function Library._CreateTabImpl(window, name, icon)
 			hexBox = makeCodeBox(0.5, 0.5, "HEX", "#ff5050")
 		end
 
-		local isOpen = false
+		--// Color -> text helpers (shared by boxes + copy buttons)
+		local function colToRGB()
+			return math.clamp(math.floor(col.R * 255 + 0.5), 0, 255),
+				math.clamp(math.floor(col.G * 255 + 0.5), 0, 255),
+				math.clamp(math.floor(col.B * 255 + 0.5), 0, 255)
+		end
+		local function rgbString()
+			local r, g, b = colToRGB()
+			return string.format("rgb(%d, %d, %d)", r, g, b)
+		end
+		local function hexString()
+			local r, g, b = colToRGB()
+			return string.format("#%02x%02x%02x", r, g, b)
+		end
 		local function refreshCodeTexts()
-			local r = math.clamp(math.floor(col.R * 255 + 0.5), 0, 255)
-			local g = math.clamp(math.floor(col.G * 255 + 0.5), 0, 255)
-			local b = math.clamp(math.floor(col.B * 255 + 0.5), 0, 255)
 			if rgbBox and rgbBox.Parent and not rgbBox:IsFocused() then
-				rgbBox.Text = string.format("rgb(%d, %d, %d)", r, g, b)
+				rgbBox.Text = rgbString()
 			end
 			if hexBox and hexBox.Parent and not hexBox:IsFocused() then
-				hexBox.Text = string.format("#%02x%02x%02x", r, g, b)
+				hexBox.Text = hexString()
 			end
 		end
+
+		--// ======================================================
+		--// [NEW] COPY RGB / COPY HEX BUTTONS
+		--// ======================================================
+		do
+			local function makeCopyButton(scaleX, posX, label, shortName, getFn)
+				local b = Instance.new("TextButton")
+				b.Name = "Copy" .. shortName
+				b.Size = UDim2.new(scaleX, -11, 0, copyH)
+				b.Position = UDim2.new(posX, posX == 0 and 8 or 3, 0, copyY)
+				b.BackgroundColor3 = Theme.Background
+				b.BorderSizePixel = 0
+				b.Text = ""
+				b.AutoButtonColor = false
+				b.Parent = f
+				Corner(b, 5)
+				registerThemeRef(b, "BackgroundColor3", "Background")
+				local st = Stroke(b, Theme.Border, 1)
+				registerThemeRef(st, "Color", "Border")
+				local ic = makeIcon(b, "copy", UDim2.new(0, 12, 0, 12), UDim2.new(0, 8, 0.5, -6), window.accent)
+				if ic then
+					window:onAccent(function(c) if ic.Parent then ic.ImageColor3 = c end end)
+				end
+				local tl = Instance.new("TextLabel")
+				tl.Size = UDim2.new(1, -26, 1, 0)
+				tl.Position = UDim2.new(0, 24, 0, 0)
+				tl.BackgroundTransparency = 1
+				tl.Text = label
+				tl.TextColor3 = Theme.Text
+				tl.TextSize = 10
+				tl.Font = Enum.Font.GothamBold
+				tl.TextXAlignment = Enum.TextXAlignment.Center
+				tl.TextYAlignment = Enum.TextYAlignment.Center
+				tl.TextTruncate = Enum.TextTruncate.AtEnd
+				tl.Parent = b
+				registerThemeRef(tl, "TextColor3", "Text")
+
+				local busy = false
+				Connect(b.MouseEnter, function()
+					Tween(b, .15, {BackgroundColor3 = Theme.ElementHover})
+					Tween(st, .15, {Color = window.accent})
+				end, window)
+				Connect(b.MouseLeave, function()
+					Tween(b, .15, {BackgroundColor3 = Theme.Background})
+					Tween(st, .15, {Color = Theme.Border})
+				end, window)
+				Connect(b.MouseButton1Click, function()
+					if Library.Locked or busy then return end
+					busy = true
+					local txt = getFn()
+					local ok = copyToClipboard(txt)
+					tl.Text = ok and "COPIED!" or "FAILED"
+					Library:Notify(
+						ok and (shortName .. " copied: " .. txt) or "Clipboard is not available in this executor",
+						3, "Color Picker", ok and "check-circle" or "x-circle"
+					)
+					task.delay(1.2, function()
+						if tl.Parent then tl.Text = label end
+						busy = false
+					end)
+				end, window)
+				return b
+			end
+			makeCopyButton(0.5, 0, "COPY RGB", "RGB", rgbString)
+			makeCopyButton(0.5, 0.5, "COPY HEX", "HEX", hexString)
+		end
+
+		local isOpen = false
 		local function applyVisuals(fire)
 			col = Color3.fromHSV(hue, sat, val)
 			svPad.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
@@ -5264,13 +5381,11 @@ function Library._CreateTabImpl(window, name, icon)
 				setColorFrom(c, true)
 			end,
 			Get = function() return col end,
-			GetRGB = function()
-				return math.floor(col.R * 255 + 0.5), math.floor(col.G * 255 + 0.5), math.floor(col.B * 255 + 0.5)
-			end,
-			GetHex = function()
-				return string.format("#%02x%02x%02x",
-					math.floor(col.R * 255 + 0.5), math.floor(col.G * 255 + 0.5), math.floor(col.B * 255 + 0.5))
-			end,
+			GetRGB = function() return colToRGB() end,
+			GetHex = function() return hexString() end,
+			GetRGBString = function() return rgbString() end,
+			CopyRGB = function() return copyToClipboard(rgbString()) end,
+			CopyHex = function() return copyToClipboard(hexString()) end,
 		}
 		registerElement(window, tab, name, f, cfg, "colorpicker", obj)
 		return obj
@@ -5282,10 +5397,6 @@ end
 --// ==========================================================
 --// END OF PART 4/5 — Library._CreateTabImpl IS NOW CLOSED.
 --// PASTE PART 5/5 DIRECTLY BELOW THIS LINE, THEN EXECUTE.
---// PART 5 = _BuildWindowPanels (confirm modal, Mini, QuickBar,
---//          NetBar, layout v2, sequential intro player),
---//          _BuildBuiltinTabs (Home + Coming Soon, Interface,
---//          Tools, Theme, Save/Load), Library:Destroy, return.
 --// ==========================================================
 
 --// ==========================================================
@@ -5293,6 +5404,10 @@ end
 --// Paste directly below PART 4, THEN EXECUTE the whole file.
 --//
 --// Covers:
+--// [1]  MINI-BOX LOAD FIX: saved position validated + clamped to
+--//      the current viewport on load, Visible forced true, no
+--//      CurrentCamera-nil crash, auto re-clamp on resize /
+--//      orientation change, + window:ResetMiniPosition()
 --// [2]  QuickBar/NetBar/Mini save {X,Y,Open}; layout v2 restore
 --//      (position + size + open states); flag-driven visibility
 --// [7]  Website card -> "COMING SOON" badge frame
@@ -5384,7 +5499,6 @@ end
 
 --// ==========================================================
 --// GENERIC ACTION CONFIRM  -> window._showActionConfirm
---// (used by CreateButton RequireConfirm + close confirm)
 --// ==========================================================
 local function buildActionConfirm(window)
 	window._showActionConfirm = function(cfg)
@@ -5616,11 +5730,10 @@ local function buildActionConfirm(window)
 end
 
 --// ==========================================================
---// MINI TOGGLE (free drag + layout save) + window:Toggle
---// ==========================================================
---// ==========================================================
---// MINI TOGGLE / MINI-BOX (previous drag method, restored)
---// Free drag, no clamp, 8px click threshold, layout save.
+--// MINI TOGGLE / MINI-BOX  [1] SAFE SAVE + SAFE LOAD
+--// Free drag, no clamp while dragging. On SAVE and on LOAD the
+--// position is validated + clamped into the current viewport,
+--// so the box can never be restored off-screen ("hilang").
 --// ==========================================================
 local function buildMiniToggle(window)
 	if not window or window._destroyed then return end
@@ -5650,6 +5763,80 @@ local function buildMiniToggle(window)
 	if registerRGB then registerRGB(miniStroke) end
 	Pad(MiniToggle, 0, 14, 0, 14)
 	window._mini = MiniToggle
+
+	--// ---------- [1] SAFE POSITION HELPERS ----------
+	local MINI_MARGIN = 6
+	local function miniViewport()
+		local cam = workspace.CurrentCamera
+		local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
+		if vp.X <= 0 or vp.Y <= 0 then vp = Vector2.new(1280, 720) end
+		return vp
+	end
+	local function clampMini(x, y)
+		local vp = miniViewport()
+		local sz = MiniToggle.AbsoluteSize
+		local halfW = ((sz.X > 0 and sz.X) or MINI_W) / 2
+		local halfH = ((sz.Y > 0 and sz.Y) or MINI_H) / 2
+		local minX, maxX = halfW + MINI_MARGIN, vp.X - halfW - MINI_MARGIN
+		local minY, maxY = halfH + MINI_MARGIN, vp.Y - halfH - MINI_MARGIN
+		if maxX < minX then minX, maxX = halfW, halfW end
+		if maxY < minY then minY, maxY = halfH, halfH end
+		x, y = tonumber(x), tonumber(y)
+		if not x or x ~= x or x == math.huge or x == -math.huge then x = 112 end
+		if not y or y ~= y or y == math.huge or y == -math.huge then y = vp.Y / 2 end
+		return math.clamp(x, minX, maxX), math.clamp(y, minY, maxY)
+	end
+	local function setMiniPos(x, y)
+		local cx, cy = clampMini(x, y)
+		MiniToggle.Position = UDim2.new(0, cx, 0, cy)
+		return cx, cy
+	end
+
+	--// called by window:_applyLayout() on every config load
+	function window:_applyMiniLayout(mini)
+		if self._destroyed or not MiniToggle.Parent then return end
+		MiniToggle.Visible = true
+		if type(mini) == "table" and tonumber(mini.X) and tonumber(mini.Y) then
+			setMiniPos(mini.X, mini.Y)
+		elseif MiniToggle.AbsoluteSize.X > 0 then
+			local c = MiniToggle.AbsolutePosition + MiniToggle.AbsoluteSize / 2
+			setMiniPos(c.X, c.Y)
+		else
+			MiniToggle.Position = UDim2.new(0, 112, 0.5, 0)
+		end
+		-- re-clamp once layout has settled (viewport may resize late)
+		task.defer(function()
+			if self._destroyed or not MiniToggle.Parent then return end
+			if MiniToggle.AbsoluteSize.X <= 0 then return end
+			local c = MiniToggle.AbsolutePosition + MiniToggle.AbsoluteSize / 2
+			setMiniPos(c.X, c.Y)
+		end)
+	end
+
+	function window:ResetMiniPosition()
+		if self._destroyed or not MiniToggle.Parent then return end
+		MiniToggle.Visible = true
+		MiniToggle.Position = UDim2.new(0, 112, 0.5, 0)
+		Library._layout = Library._layout or {}
+		Library._layout.Mini = nil
+		if type(Library._markLayoutDirty) == "function" then Library:_markLayoutDirty() end
+	end
+
+	--// resolution / orientation change -> keep it on screen
+	do
+		local cam = workspace.CurrentCamera
+		if cam then
+			Connect(cam:GetPropertyChangedSignal("ViewportSize"), function()
+				if window._destroyed or not MiniToggle.Parent then return end
+				task.defer(function()
+					if window._destroyed or not MiniToggle.Parent then return end
+					if MiniToggle.AbsoluteSize.X <= 0 then return end
+					local c = MiniToggle.AbsolutePosition + MiniToggle.AbsoluteSize / 2
+					setMiniPos(c.X, c.Y)
+				end)
+			end, window)
+		end
+	end
 
 	local miniLayout = Instance.new("UIListLayout")
 	miniLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -5733,15 +5920,12 @@ local function buildMiniToggle(window)
 			Tween(miniLines[3], .25, {Position = UDim2.new(0.5, 0, 0.5, 8), Rotation = 0, BackgroundTransparency = 0, Size = lineSize})
 		end
 	end
-
 	local function setMiniLabel(open)
 		miniLbl.Text = open and "Hide UI" or "Show UI"
 		Tween(miniLbl, .2, {TextColor3 = open and Theme.Text or Theme.SubText})
 	end
 
-	--// ---------- DRAG (previous method) ----------
-	-- Zero-size marker = GUI content origin. Keeps the old
-	-- AbsolutePosition math correct with IgnoreGuiInset on OR off.
+	--// ---------- DRAG (previous method: free, no clamp) ----------
 	local dragOrigin = Instance.new("Frame")
 	dragOrigin.Name = "MiniDragOrigin"
 	dragOrigin.AnchorPoint = Vector2.new(0, 0)
@@ -5755,7 +5939,6 @@ local function buildMiniToggle(window)
 
 	local mDrag, mStart, mMoved = false, nil, 0
 	local mOrigX, mOrigY = 0, 0
-
 	Connect(MiniToggle.InputBegan, function(inp)
 		if not isPressInput(inp) then return end
 		mDrag = true
@@ -5770,7 +5953,6 @@ local function buildMiniToggle(window)
 			mOrigY = MiniToggle.Position.Y.Offset
 		end
 	end, window)
-
 	Connect(UserInputService.InputChanged, function(inp)
 		if not mDrag then return end
 		if inp.UserInputType ~= Enum.UserInputType.MouseMovement
@@ -5780,20 +5962,20 @@ local function buildMiniToggle(window)
 		mMoved = math.max(mMoved, math.abs(d.X) + math.abs(d.Y))
 		MiniToggle.Position = UDim2.new(0, mOrigX + d.X, 0, mOrigY + d.Y)
 	end, window)
-
 	Connect(UserInputService.InputEnded, function(inp)
 		if not isPressInput(inp) then return end
 		local wasDrag, moved = mDrag, mMoved
-		-- released FIRST so a save error can never leave it stuck
 		mDrag = false
 		mStart = nil
 		if wasDrag and moved > 8 and MiniToggle.Parent then
 			pcall(function()
+				-- [1] clamp BEFORE saving -> never store off-screen coords
+				local cx, cy = setMiniPos(
+					MiniToggle.Position.X.Offset,
+					MiniToggle.Position.Y.Offset
+				)
 				Library._layout = Library._layout or {}
-				Library._layout.Mini = {
-					X = math.floor(MiniToggle.Position.X.Offset),
-					Y = math.floor(MiniToggle.Position.Y.Offset),
-				}
+				Library._layout.Mini = { X = math.floor(cx), Y = math.floor(cy) }
 				if type(Library._markLayoutDirty) == "function" then
 					Library:_markLayoutDirty()
 				end
@@ -6407,11 +6589,11 @@ end
 
 --// ==========================================================
 --// LAYOUT V2 [2] + SEQUENTIAL INTRO [9] + VISIBILITY REFRESH
+--// [1] Mini restore now goes through _applyMiniLayout (clamped)
 --// ==========================================================
 local function buildLayoutAndIntro(window)
 	local main = window._main
 
-	-- [2] restore position + SIZE + panel OPEN states
 	function window:_applyLayout()
 		local L = Library._layout or {}
 		if L.Main then
@@ -6438,14 +6620,14 @@ local function buildLayoutAndIntro(window)
 				self._nsbSetOpen(L.NetBar.Open, true)
 			end
 		end
-		if L.Mini and self._mini then
-			self._mini.Position = UDim2.new(0, L.Mini.X or 112, 0, L.Mini.Y or workspace.CurrentCamera.ViewportSize.Y / 2)
+		-- [1] safe mini restore (validated + clamped + visible)
+		if self._applyMiniLayout then
+			pcall(function() self:_applyMiniLayout(L.Mini) end)
 		end
 	end
 
 	function window:ResetLayout()
 		if self._destroyed then return end
-		Library._layout.Mini = nil
 		Library._layout.QuickBar = nil
 		Library._layout.NetBar = nil
 		Library._layout.Main = nil
@@ -6455,7 +6637,9 @@ local function buildLayoutAndIntro(window)
 			main.Position = UDim2.new(0.5, 0, 0.5, 0)
 			main.Size = self._openSize
 		end
-		if self._mini and self._mini.Parent then self._mini.Position = UDim2.new(0, 112, 0.5, 0) end
+		if self.ResetMiniPosition then
+			pcall(function() self:ResetMiniPosition() end)
+		end
 		if self._qbFrame and self._qbFrame.Parent then self._qbFrame.Position = UDim2.new(0.5, 0, 0, 92) end
 		if self._nsbFrame and self._nsbFrame.Parent then self._nsbFrame.Position = UDim2.new(0.5, 0, 0, 130) end
 		Library:_markLayoutDirty()
@@ -6884,7 +7068,6 @@ local function buildInterfaceTab(window, config)
 	InterfaceTab.content.LayoutOrder = 9996
 	local IS_MOBILE = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
-	-- [2] single source of truth = Library.Flags (survives load)
 	local function flagVal(flag, default)
 		local v = Library.Flags[flag]
 		if v == nil then return default end
@@ -6951,9 +7134,16 @@ local function buildInterfaceTab(window, config)
 			Library:Notify("Panel positions reset to default.", 3, "Layout", "rotate-ccw")
 		end,
 	})
+	InterfaceTab:CreateButton({
+		Name = "Reset Mini-Box Position", Icon = "locate-fixed",
+		Tooltip = "Bring the Mini-Box back to the left-center of the screen",
+		Callback = function()
+			if window.ResetMiniPosition then window:ResetMiniPosition() end
+			Library:Notify("Mini-Box position reset.", 3, "Layout", "locate-fixed")
+		end,
+	})
 
 	applyVis()
-	-- [2] re-applies now READ flags, so they never clobber a loaded config
 	task.delay(1, function() if not window._destroyed then applyVis() end end)
 	task.delay(3, function() if not window._destroyed then applyVis() end end)
 end
@@ -7135,7 +7325,7 @@ local function buildToolsTab(window, config)
 
 	--// Player List (live server roster)
 	do
-		local listSection = ToolsTab:CreateSection("Player List")
+		ToolsTab:CreateSection("Player List")
 		local listHolder = Instance.new("Frame")
 		listHolder.Size = UDim2.new(1, 0, 0, 0)
 		listHolder.AutomaticSize = Enum.AutomaticSize.Y
@@ -7475,7 +7665,6 @@ local function buildSaveLoadTab(window, config, performAutoLoad)
 			end
 		end,
 	})
-	-- [1] Config JSON input auto-shrinks long pasted text
 	local jsonInput = systemTab:CreateInput({
 		Name = "Config JSON", Flag = "RoNet_ConfigJSON", CurrentValue = "",
 		PlaceholderText = "Paste config JSON here...", Icon = "clipboard",
@@ -7578,7 +7767,6 @@ function Library:_BuildBuiltinTabs(window, config)
 	if config.SaveLoad ~= false then safeBuild("Save/Load", buildSaveLoadTab, window, config, performAutoLoad) end
 
 	if Library.AutoLoad.Enabled then performAutoLoad(1.5) end
-	-- [9] play the sequential tab intro after all tabs are queued
 	task.defer(function()
 		if not window._destroyed and window._PlayIntro then window:_PlayIntro() end
 	end)
