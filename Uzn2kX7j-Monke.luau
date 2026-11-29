@@ -4,6 +4,7 @@
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 
@@ -970,38 +971,76 @@ function Library:CreateWindow(config)
 		MiniToggle.Position = UDim2.new(0, x, 0, y)
 	end
 
-	local mDrag, mStart, mMoved = false, nil, 0
-	local mOrigX, mOrigY = 0, 0
+	--// ==========================================================
+	--// [FIX V3.6] DRAG MINI-BOX: pusat box MENEMPEL ke cursor/jari
+	--//   karena gui.IgnoreGuiInset = true (input mouse terpotong inset topbar)
+	--// ==========================================================
+	local mDrag, mMoved = false, 0
+	local mInputType = nil
+	local mLastTouch = Vector2.new(0, 0)
+	local mStartCursor = Vector2.new(0, 0)
+
+	--// Posisi cursor dalam koordinat GUI (screen space, IgnoreGuiInset = true)
+	local function cursorScreenPos()
+		if mInputType == Enum.UserInputType.Touch then
+			return mLastTouch --// posisi touch sudah raw screen (tanpa inset)
+		end
+		local m = UserInputService:GetMouseLocation() --// terpotong inset topbar
+		local inset = GuiService:GetGuiInset()
+		return Vector2.new(m.X + inset.X, m.Y + inset.Y)
+	end
+
+	local function setMiniCenter(px, py)
+		local cam = workspace.CurrentCamera
+		if not cam then return end
+		local vp = cam.ViewportSize
+		local hw, hh = miniHalf()
+		local x = math.clamp(px, hw + MINI_MARGIN, math.max(hw + MINI_MARGIN, vp.X - hw - MINI_MARGIN))
+		local y = math.clamp(py, hh + MINI_MARGIN, math.max(hh + MINI_MARGIN, vp.Y - hh - MINI_MARGIN))
+		MiniToggle.Position = UDim2.new(0, x, 0, y)
+	end
+
 	MiniToggle.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 			mDrag, mMoved = true, 0
-			mStart = inp.Position
+			mInputType = inp.UserInputType
+			if inp.UserInputType == Enum.UserInputType.Touch then
+				mLastTouch = Vector2.new(inp.Position.X, inp.Position.Y)
+			end
+			mStartCursor = cursorScreenPos()
+			--// normalisasi scale -> offset saat mulai drag (anti loncat)
 			local center = MiniToggle.AbsolutePosition + MiniToggle.AbsoluteSize / 2
-			mOrigX, mOrigY = center.X, center.Y
-			--// [FIX 1] normalisasi scale -> offset saat mulai drag (anti loncat)
-			MiniToggle.Position = UDim2.new(0, mOrigX, 0, mOrigY)
+			MiniToggle.Position = UDim2.new(0, center.X, 0, center.Y)
 		end
 	end)
+
+	--// Update posisi touch terakhir (mouse dibaca langsung via GetMouseLocation)
+	UserInputService.InputChanged:Connect(function(inp)
+		if mDrag and inp.UserInputType == Enum.UserInputType.Touch then
+			mLastTouch = Vector2.new(inp.Position.X, inp.Position.Y)
+		end
+	end)
+
+	--// Gerakkan box tiap frame: PUSAT box = posisi cursor (bukan delta)
+	RunService.RenderStepped:Connect(function()
+		if not mDrag or not MiniToggle.Parent then return end
+		local p = cursorScreenPos()
+		local d = p - mStartCursor
+		mMoved = math.max(mMoved, math.abs(d.X) + math.abs(d.Y))
+		if mMoved > 6 then --// snap hanya setelah benar-benar digeser (tap tetap toggle)
+			setMiniCenter(p.X, p.Y)
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			mDrag = false
+		end
+	end)
+
 	MiniToggle.MouseButton1Click:Connect(function()
 		if mMoved > 8 then return end --// drag bukan klik
 		window:Toggle()
-	end)
-	UserInputService.InputChanged:Connect(function(inp)
-		if mDrag and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
-			local d = inp.Position - mStart
-			mMoved = math.max(mMoved, math.abs(d.X) + math.abs(d.Y))
-			local cam = workspace.CurrentCamera
-			if not cam then return end
-			local vp = cam.ViewportSize
-			local hw, hh = miniHalf()
-			--// [FIX 1] bebas ke mana saja, tapi selalu tertahan di dalam layar
-			local x = math.clamp(mOrigX + d.X, hw + MINI_MARGIN, math.max(hw + MINI_MARGIN, vp.X - hw - MINI_MARGIN))
-			local y = math.clamp(mOrigY + d.Y, hh + MINI_MARGIN, math.max(hh + MINI_MARGIN, vp.Y - hh - MINI_MARGIN))
-			MiniToggle.Position = UDim2.new(0, x, 0, y)
-		end
-	end)
-	UserInputService.InputEnded:Connect(function(inp)
-		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then mDrag = false end
 	end)
 	--// [FIX 1] re-clamp saat resolusi / viewport berubah (rotate HP, resize window)
 	local function hookViewport()
