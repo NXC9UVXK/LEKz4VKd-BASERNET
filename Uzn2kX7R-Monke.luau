@@ -14,17 +14,6 @@ local CoreGui = game:GetService("CoreGui")
 local TextService = game:GetService("TextService")
 local LocalPlayer = Players.LocalPlayer
 
---// Anti double-execute: buang instance lama
-for _, parent in ipairs({CoreGui, LocalPlayer:FindFirstChildOfClass("PlayerGui")}) do
-	if parent then
-		for _, g in ipairs(parent:GetChildren()) do
-			if g.Name == "MonkeHubV4" or g.Name == "MonkeNotifiesV4" then
-				pcall(function() g:Destroy() end)
-			end
-		end
-	end
-end
-
 local Library = {
 	Version = "4.2",
 	Accent = Color3.fromRGB(124, 96, 255),
