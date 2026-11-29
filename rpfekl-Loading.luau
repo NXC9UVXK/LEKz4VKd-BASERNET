@@ -55,7 +55,7 @@ local LoaderConfig = {
             GameIds = {6933626061},
             PlaceIds = {6933626061},
             Urls = {
-                "https://raw.githubusercontent.com/NXC9UVXK/T6PiXcaE-MAINRNET/refs/heads/main/CAFMHh67-TLK.lua"
+                "https://raw.githubusercontent.com/NXC9UVXK/T6PiXcaE-MAINRNET/refs/heads/main/CAFMHh99-TLK.lua"
             }
         },
 
