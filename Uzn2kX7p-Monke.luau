@@ -1718,7 +1718,7 @@ function Library:CreateWindow(config)
 	})
 	uiTab:CreateSection("Behavior")
 	uiTab:CreateKeybind({
-		Title = "Toggle UI Key",
+		Title = "Toggle Show/Hide Interface",
 		Default = Library.ToggleKey,
 		Callback = function(k) Library.ToggleKey = k end
 	})
