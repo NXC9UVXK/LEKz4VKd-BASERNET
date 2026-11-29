@@ -1,3 +1,4 @@
+
 --[[ ============================================================
      MONKE HUB V4.1 — FULL SCRIPT (SATU SCRIPT, LANGSUNG EXECUTE)
      • [FIX 1] RGB pojok kiri-bawah pas dengan lengkungan window
@@ -8,6 +9,7 @@
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
@@ -424,6 +426,21 @@ function Library:CreateWindow(config)
 	logoTxt.Parent = logo
 	window:onAccent(function(c) logo.BackgroundColor3 = c end)
 
+	--// ============================================================
+	--// [TAG] Title + badge/tag berwarna di sampingnya
+	--// ============================================================
+	local function textWidth(str, size, font)
+		local ok, b = pcall(function()
+			return TextService:GetTextSize(tostring(str), size, font, Vector2.new(2000, 40))
+		end)
+		if ok and b then return b.X end
+		return #tostring(str) * size * 0.6
+	end
+	local function contrastText(c)
+		local lum = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B
+		return (lum > 0.6) and Color3.fromRGB(20, 20, 25) or Color3.new(1, 1, 1)
+	end
+
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.Size = UDim2.new(0.6, 0, 0, 18)
 	titleLbl.Position = UDim2.new(0, 52, 0, 8)
@@ -435,6 +452,77 @@ function Library:CreateWindow(config)
 	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 	titleLbl.ZIndex = 46
 	titleLbl.Parent = topbar
+
+	--// Konfigurasi tag (default: versi library + warna accent)
+	local tagText = (config.Tag ~= nil) and tostring(config.Tag) or ("V" .. Library.Version)
+	local tagCustom = (typeof(config.TagColor) == "Color3")
+	local tagColor = tagCustom and config.TagColor or window.accent
+
+	local tag = Instance.new("Frame")
+	tag.Name = "TitleTag"
+	tag.Size = UDim2.new(0, 40, 0, 16)
+	tag.Position = UDim2.new(0, 0, 0, 9)
+	tag.BackgroundColor3 = tagColor
+	tag.BackgroundTransparency = 0.15
+	tag.BorderSizePixel = 0
+	tag.ZIndex = 46
+	tag.Visible = tagText ~= ""
+	tag.Parent = topbar
+	Corner(tag, 99)
+	local tagStroke = Stroke(tag, tagColor, 1)
+	tagStroke.Transparency = 0.4
+
+	local tagLbl = Instance.new("TextLabel")
+	tagLbl.Size = UDim2.new(1, 0, 1, 0)
+	tagLbl.BackgroundTransparency = 1
+	tagLbl.Text = tagText
+	tagLbl.TextColor3 = contrastText(tagColor)
+	tagLbl.TextSize = 10
+	tagLbl.Font = Enum.Font.GothamBold
+	tagLbl.TextXAlignment = Enum.TextXAlignment.Center
+	tagLbl.ZIndex = 47
+	tagLbl.Parent = tag
+
+	local function layoutTag()
+		local tw = textWidth(titleLbl.Text, 15, Enum.Font.GothamBold)
+		local tagW = textWidth(tagLbl.Text, 10, Enum.Font.GothamBold) + 16
+		tag.Size = UDim2.new(0, tagW, 0, 16)
+		tag.Position = UDim2.new(0, 52 + tw + 8, 0, 9)
+	end
+	layoutTag()
+
+	--// Kalau TagColor tidak di-set manual, tag ikut accent/theme
+	window:onAccent(function(c)
+		if not tagCustom then
+			tagColor = c
+			tag.BackgroundColor3 = c
+			tagStroke.Color = c
+			tagLbl.TextColor3 = contrastText(c)
+		end
+	end)
+
+	--// API live: ubah tag & title kapan saja
+	function window:SetTag(text, color)
+		if self ~= window then text, color = self, text end
+		if text ~= nil then
+			tagLbl.Text = tostring(text)
+			tag.Visible = tostring(text) ~= ""
+		end
+		if typeof(color) == "Color3" then
+			tagCustom = true
+			tagColor = color
+			tag.BackgroundColor3 = color
+			tagStroke.Color = color
+			tagLbl.TextColor3 = contrastText(color)
+		end
+		layoutTag()
+	end
+	function window:SetTitle(text)
+		if self ~= window then text = self end
+		titleLbl.Text = tostring(text or "")
+		layoutTag()
+	end
+    
 	local subLbl = Instance.new("TextLabel")
 	subLbl.Size = UDim2.new(0.6, 0, 0, 14)
 	subLbl.Position = UDim2.new(0, 52, 0, 26)
