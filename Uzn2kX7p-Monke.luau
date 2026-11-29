@@ -1727,9 +1727,6 @@ function Library:CreateWindow(config)
 		Default = true,
 		Callback = function(v) window:SetInfoCard(v) end
 	})
-	uiTab:CreateSection("About")
-	uiTab:CreateLabel("MONKE HUB V" .. Library.Version .. " • Full Remake")
-	uiTab:CreateLabel("11 themes • tag • particles • nil-safe API")
 
 	setMiniIcon(true)
 	task.defer(clampMini)
