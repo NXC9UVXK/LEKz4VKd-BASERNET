@@ -1,18 +1,17 @@
-
 --[[ ============================================================
-     MONKE HUB V4.1 — FULL SCRIPT (SATU SCRIPT, LANGSUNG EXECUTE)
-     • [FIX 1] RGB pojok kiri-bawah pas dengan lengkungan window
-     • [FIX 2] Mini-box drag: method delta + dragOrigin (user method)
-     • [FIX 3] Logo "R"
-     • 10 Theme • Partikel • Close confirm Yes/No • nil-safe API
+     MONKE HUB V4.2 — FULL SCRIPT (SATU SCRIPT, LANGSUNG EXECUTE)
+     • [NEW] Tag/badge berwarna di samping Title (config.Tag/TagColor)
+     • [NEW] Theme BloodMoon (total 11 theme)
+     • RGB pojok kiri-bawah pas • Mini-box drag delta + dragOrigin
+     • Logo "R" • Partikel • Close confirm Yes/No • nil-safe API
 ============================================================ ]]
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
-local TextService = game:GetService("TextService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
+local TextService = game:GetService("TextService")
 local LocalPlayer = Players.LocalPlayer
 
 --// Anti double-execute: buang instance lama
@@ -27,7 +26,7 @@ for _, parent in ipairs({CoreGui, LocalPlayer:FindFirstChildOfClass("PlayerGui")
 end
 
 local Library = {
-	Version = "4.1",
+	Version = "4.2",
 	Accent = Color3.fromRGB(124, 96, 255),
 	Rainbow = true,
 	Particles = true,
@@ -41,7 +40,7 @@ function Library:_markLayoutDirty()
 end
 
 --// ============================================================
---// THEMES
+--// THEMES (11)
 --// ============================================================
 local Themes = {
 	Midnight = { Background = Color3.fromRGB(15,15,19), Sidebar = Color3.fromRGB(20,20,25), Element = Color3.fromRGB(27,27,34), ElementHover = Color3.fromRGB(35,35,44), Border = Color3.fromRGB(42,42,52), Text = Color3.fromRGB(238,238,244), SubText = Color3.fromRGB(148,148,160), Accent = Color3.fromRGB(124,96,255) },
@@ -51,6 +50,7 @@ local Themes = {
 	Sakura = { Background = Color3.fromRGB(26,16,22), Sidebar = Color3.fromRGB(34,20,28), Element = Color3.fromRGB(46,28,38), ElementHover = Color3.fromRGB(58,36,48), Border = Color3.fromRGB(78,48,64), Text = Color3.fromRGB(255,235,245), SubText = Color3.fromRGB(190,140,165), Accent = Color3.fromRGB(255,120,180) },
 	Sunset = { Background = Color3.fromRGB(26,16,12), Sidebar = Color3.fromRGB(34,22,16), Element = Color3.fromRGB(46,30,22), ElementHover = Color3.fromRGB(58,38,28), Border = Color3.fromRGB(80,52,38), Text = Color3.fromRGB(255,240,228), SubText = Color3.fromRGB(195,150,120), Accent = Color3.fromRGB(255,140,60) },
 	Crimson = { Background = Color3.fromRGB(22,10,12), Sidebar = Color3.fromRGB(30,14,16), Element = Color3.fromRGB(42,20,24), ElementHover = Color3.fromRGB(54,26,32), Border = Color3.fromRGB(76,36,44), Text = Color3.fromRGB(255,232,236), SubText = Color3.fromRGB(185,130,140), Accent = Color3.fromRGB(255,70,90) },
+	BloodMoon = { Background = Color3.fromRGB(14,6,8), Sidebar = Color3.fromRGB(22,9,12), Element = Color3.fromRGB(34,13,18), ElementHover = Color3.fromRGB(48,18,25), Border = Color3.fromRGB(82,28,38), Text = Color3.fromRGB(255,235,238), SubText = Color3.fromRGB(195,125,135), Accent = Color3.fromRGB(235,45,65) },
 	Cyberpunk = { Background = Color3.fromRGB(12,10,24), Sidebar = Color3.fromRGB(18,14,34), Element = Color3.fromRGB(26,20,48), ElementHover = Color3.fromRGB(34,28,62), Border = Color3.fromRGB(50,40,88), Text = Color3.fromRGB(240,235,255), SubText = Color3.fromRGB(150,140,200), Accent = Color3.fromRGB(0,240,255) },
 	Light = { Background = Color3.fromRGB(240,240,246), Sidebar = Color3.fromRGB(228,228,238), Element = Color3.fromRGB(255,255,255), ElementHover = Color3.fromRGB(235,235,245), Border = Color3.fromRGB(200,200,215), Text = Color3.fromRGB(30,30,40), SubText = Color3.fromRGB(110,110,130), Accent = Color3.fromRGB(100,80,240) },
 	Mono = { Background = Color3.fromRGB(8,8,8), Sidebar = Color3.fromRGB(14,14,14), Element = Color3.fromRGB(22,22,22), ElementHover = Color3.fromRGB(32,32,32), Border = Color3.fromRGB(48,48,48), Text = Color3.fromRGB(250,250,250), SubText = Color3.fromRGB(140,140,140), Accent = Color3.fromRGB(200,200,200) },
@@ -84,7 +84,7 @@ local function safeParent(gui)
 	if not gui.Parent then gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
 end
 
---// [FIX 2] Helper koneksi (ter-track per window, auto-disconnect saat destroy)
+--// Helper koneksi (ter-track per window, auto-disconnect saat destroy)
 local function Connect(signal, fn, win)
 	local ok, c = pcall(function() return signal:Connect(fn) end)
 	if ok and c then
@@ -335,7 +335,7 @@ function Library:CreateWindow(config)
 	if self ~= Library then config = self end
 	config = type(config) == "table" and config or {}
 	local title = tostring(config.Title or "Monke Hub")
-	local subtitle = tostring(config.Subtitle or "V4.1 • Remake")
+	local subtitle = tostring(config.Subtitle or "V4.2 • Remake")
 	local OPEN_SIZE = UDim2.new(0, 580, 0, 410)
 
 	local gui = Instance.new("ScreenGui")
@@ -418,7 +418,7 @@ function Library:CreateWindow(config)
 	local logoTxt = Instance.new("TextLabel")
 	logoTxt.Size = UDim2.new(1, 0, 1, 0)
 	logoTxt.BackgroundTransparency = 1
-	logoTxt.Text = "R" --// [FIX 3] Logo R (bukan M)
+	logoTxt.Text = "R"
 	logoTxt.TextColor3 = Color3.new(1,1,1)
 	logoTxt.TextSize = 16
 	logoTxt.Font = Enum.Font.GothamBlack
@@ -522,7 +522,7 @@ function Library:CreateWindow(config)
 		titleLbl.Text = tostring(text or "")
 		layoutTag()
 	end
-    
+
 	local subLbl = Instance.new("TextLabel")
 	subLbl.Size = UDim2.new(0.6, 0, 0, 14)
 	subLbl.Position = UDim2.new(0, 52, 0, 26)
@@ -623,9 +623,7 @@ function Library:CreateWindow(config)
 	sidebar.BorderSizePixel = 0
 	sidebar.ZIndex = 41
 	sidebar.Parent = main
-	--// [FIX 1] ClipsDescendants TIDAK mengikuti lengkungan UICorner.
-	--// Sidebar siku persegi previously menonjol di pojok kiri-bawah & menutupi RGB.
-	--// Solusi: corner sidebar = 12 (sama dgn main) + strip atas + patch kanan-bawah.
+	--// Corner sidebar = 12 (sama dgn main) + strip atas + patch kanan-bawah
 	Corner(sidebar, 12)
 	local sideTop = Instance.new("Frame")
 	sideTop.Size = UDim2.new(0, 152, 0, 12)
@@ -1320,7 +1318,7 @@ function Library:CreateWindow(config)
 	MiniToggle.Parent = gui
 	Corner(MiniToggle, 12)
 	registerRGB(Stroke(MiniToggle, Color3.new(1,1,1), 2))
-	--// [FIX 2] restore posisi mini tersimpan (jika ada)
+	--// restore posisi mini tersimpan (jika ada)
 	if Library._layout and Library._layout.Mini then
 		local mx = tonumber(Library._layout.Mini.X) or 37
 		local my = tonumber(Library._layout.Mini.Y) or 200
@@ -1366,7 +1364,6 @@ function Library:CreateWindow(config)
 		local y = math.clamp(center.Y, hh + MINI_MARGIN, math.max(hh + MINI_MARGIN, vp.Y - hh - MINI_MARGIN))
 		MiniToggle.Position = UDim2.new(0, x, 0, y)
 	end
-	--// [FIX 2] setMiniPos: clamp + set, return coords (dipakai saat save layout)
 	local function setMiniPos(x, y)
 		local cam = workspace.CurrentCamera
 		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
@@ -1377,9 +1374,7 @@ function Library:CreateWindow(config)
 		return cx, cy
 	end
 
-	--// ============================================================
-	--// [FIX 2] MINI-BOX DRAG — method delta + dragOrigin (user method)
-	--// ============================================================
+	--// MINI-BOX DRAG — method delta + dragOrigin
 	local dragOrigin = Instance.new("Frame")
 	dragOrigin.Name = "MiniDragOrigin"
 	dragOrigin.AnchorPoint = Vector2.new(0, 0)
@@ -1423,7 +1418,6 @@ function Library:CreateWindow(config)
 		mStart = nil
 		if wasDrag and moved > 8 and MiniToggle.Parent then
 			pcall(function()
-				-- [1] clamp BEFORE saving -> never store off-screen coords
 				local cx, cy = setMiniPos(
 					MiniToggle.Position.X.Offset,
 					MiniToggle.Position.Y.Offset
@@ -1437,7 +1431,7 @@ function Library:CreateWindow(config)
 		end
 	end, window)
 	Connect(MiniToggle.MouseButton1Click, function()
-		if mMoved > 8 then return end --// drag bukan klik
+		if mMoved > 8 then return end
 		window:Toggle()
 	end, window)
 
@@ -1735,7 +1729,7 @@ function Library:CreateWindow(config)
 	})
 	uiTab:CreateSection("About")
 	uiTab:CreateLabel("MONKE HUB V" .. Library.Version .. " • Full Remake")
-	uiTab:CreateLabel("10 themes • particles • nil-safe API")
+	uiTab:CreateLabel("11 themes • tag • particles • nil-safe API")
 
 	setMiniIcon(true)
 	task.defer(clampMini)
