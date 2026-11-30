@@ -36,7 +36,7 @@ local LoaderConfig = {
     Universal = {
         Name = "Universal",
         Urls = {
-            "https://raw.githubusercontent.com/Uo2iQnNhD/Super-Maintenance/refs/heads/main/9CkadGfk-Universal.lua"
+            "https://raw.githubusercontent.com/NXC9UVXK/T6PiXcaE-MAINRNET/refs/heads/main/9CkadGfk-Universal.lua"
         }
     },
 
@@ -46,7 +46,7 @@ local LoaderConfig = {
             GameIds = {606849621},
             PlaceIds = {606849621},
             Urls = {
-                "https://raw.githubusercontent.com/Uo2iQnNhD/Super-Maintenance/refs/heads/main/XUMEQEaH-break.lua"
+                "https://raw.githubusercontent.com/NXC9UVXK/T6PiXcaE-MAINRNET/refs/heads/main/XUMEQEaH-break.lua"
             }
         },
 
@@ -55,7 +55,7 @@ local LoaderConfig = {
             GameIds = {6933626061},
             PlaceIds = {6933626061},
             Urls = {
-                "https://raw.githubusercontent.com/Uo2iQnNhD/Super-Maintenance/refs/heads/main/CAFMHh67-TLK.lua"
+                "https://raw.githubusercontent.com/NXC9UVXK/T6PiXcaE-MAINRNET/refs/heads/main/CAFMHh99-TLK.lua"
             }
         },
 
@@ -64,7 +64,7 @@ local LoaderConfig = {
             GameIds = {107778070777162},
             PlaceIds = {107778070777162},
             Urls = {
-                "https://raw.githubusercontent.com/Uo2iQnNhD/Super-Maintenance/refs/heads/main/LFXRhjfD-SAE.lua"
+                "https://raw.githubusercontent.com/NXC9UVXK/T6PiXcaE-MAINRNET/refs/heads/main/LFXRhjfD-SAE.lua"
             }
         },
 
@@ -73,7 +73,7 @@ local LoaderConfig = {
             GameIds = {2214661900},
             PlaceIds = {2214661900},
             Urls = {
-                "https://raw.githubusercontent.com/Uo2iQnNhD/Super-Maintenance/refs/heads/main/uQ3gXqhH-Area%2051.lua"
+                "https://raw.githubusercontent.com/NXC9UVXK/T6PiXcaE-MAINRNET/refs/heads/main/uQ3gXqhH-Area%2051.lua"
             }
         },
 
@@ -100,7 +100,7 @@ local LoaderConfig = {
             GameIds = {93978595733734},
             PlaceIds = {93978595733734},
             Urls = {
-                "https://raw.githubusercontent.com/Uo2iQnNhD/Super-Maintenance/refs/heads/main/dC5AK7Vb-VD.lua"
+                "https://raw.githubusercontent.com/NXC9UVXK/T6PiXcaE-MAINRNET/refs/heads/main/dC5AK7Vb-VD.lua"
             }
         },
 
@@ -109,16 +109,16 @@ local LoaderConfig = {
             GameIds = {12355337193},
             PlaceIds = {12355337193},
             Urls = {
-                "https://raw.githubusercontent.com/Uo2iQnNhD/Super-Maintenance/refs/heads/main/vj4zH33p-MVSD.lua"
+                "https://raw.githubusercontent.com/NXC9UVXK/T6PiXcaE-MAINRNET/refs/heads/main/vj4zH33p-MVSD.lua"
             }
         },
 
         {
-            Name = "The Hollow: Roblox",
-            GameIds = {116463962153167},
-            PlaceIds = {116463962153167},
+            Name = "Infection Smile",
+            GameIds = {5985232436},
+            PlaceIds = {5985232436},
             Urls = {
-                "https://raw.githubusercontent.com/Uo2iQnNhD/Maintenance/refs/heads/main/The%20Hollow%3A%20Roblox.lua"
+                "https://raw.githubusercontent.com/NXC9UVXK/T6PiXcaE-MAINRNET/refs/heads/main/7RNdYYz9-Infection.lua"
             }
         },
     }
