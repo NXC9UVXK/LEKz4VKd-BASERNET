@@ -7174,11 +7174,12 @@ local function buildToolsTab(window, config)
 		Icon = "shield",
 	})
 	local TOOL_SCRIPT_OPTIONS = {
-		"Infinite Yield", "Executor Editor [BETA]", "Waypoint Manager [S.W.P]",
+		"Infinite Yield", "Zeutron [HUB]", "Executor Editor [BETA]", "Waypoint Manager [S.W.P]",
 		"Anti-Fling [Protection]", "Animation Roblox [Working]", "Esp Monster [Beta]",
 	}
 	local TOOL_SCRIPT_URLS = {
 		["Infinite Yield"] = "https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source",
+		["Zeutron [HUB]"] = "https://raw.githubusercontent.com/Zyptrue/Release/refs/heads/main/New%20Interface",
 		["Executor Editor [BETA]"] = "https://raw.githubusercontent.com/zeutronxsite/nf5guunQd-exec/refs/heads/main/executor.luau",
 		["Waypoint Manager [S.W.P]"] = "https://raw.githubusercontent.com/Uo2iQnNhD/Maintenance/refs/heads/main/xtvqz7us-Waypoint.lua",
 		["Anti-Fling [Protection]"] = "https://pastebin.com/raw/MhJDcWjR",
