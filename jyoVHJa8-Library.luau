@@ -1,4 +1,4 @@
---[[ Ro-Netrium V5.11.1 — Updated by Zaycapcay. Execute whole file as ONE loadstring. USAGE at end of file. ]]
+--[[ Ro-Netrium V5.11.4 — Updated by Zaycapcay. Execute whole file as ONE loadstring. USAGE at end of file. ]]
 
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -48,7 +48,7 @@ end
 purgeOldGuis()
 
 local Library = {
-	Version = "5.11.1",
+	Version = "5.11.4",
 	Accent = Color3.fromRGB(255, 255, 255),
 	Rainbow = true,
 	ToggleKey = Enum.KeyCode.RightShift,
@@ -1661,7 +1661,7 @@ local function buildPayload(name)
 	pcall(function() placeId = game.PlaceId end)
 	return {
 		Meta = {
-			Library = "Ro-Netrium", Version = "5.11.1",
+			Library = "Ro-Netrium", Version = "5.11.4",
 			SavedAt = os.time(), PlaceId = placeId, FileName = name or Library._saveFile,
 		},
 		LayoutVersion = 2,
@@ -2793,6 +2793,24 @@ function Library:_BuildWindowChrome(window, config)
 		fn(self.accent)
 	end
 
+	--// [TOPBAR DIVIDER] thick accent line between the header (Title / Subtitle
+	--// / Tags) and the tab + element area below it. Same style as the
+	--// Paragraph title/content divider: solid, runs edge to edge across the
+	--// whole window, follows the window width on resize, and follows the
+	--// theme accent (RGB Rainbow included) so it matches the rest of the UI.
+	local topDivider = Instance.new("Frame")
+	topDivider.Name = "TopbarDivider"
+	topDivider.AnchorPoint = Vector2.new(0, 1)
+	topDivider.Position = UDim2.new(0, 0, 1, -1)
+	topDivider.Size = UDim2.new(1, 0, 0, 3)
+	topDivider.BackgroundColor3 = window.accent or Library.Accent
+	topDivider.BorderSizePixel = 0
+	topDivider.ZIndex = 45
+	topDivider.Parent = topbar
+	window:onAccent(function(c)
+		topDivider.BackgroundColor3 = c
+	end)
+
 	function window:SetCloseColor(color, hover, pressed, text)
 		if typeof(color) == "Color3" then self.closeColor = color end
 		if typeof(hover) == "Color3" then self.closeHoverColor = hover end
@@ -2884,7 +2902,7 @@ function Library:_BuildWindowChrome(window, config)
 		local tagsConfig = config.Tags
 		if tagsConfig == nil then
 			tagsConfig = {
-				{Text = "V5.11.1", Icon = "sparkles", Color = Color3.fromRGB(255, 204, 0), TextColor = Color3.fromRGB(0, 0, 0)},
+				{Text = "V5.11.4", Icon = "sparkles", Color = Color3.fromRGB(255, 204, 0), TextColor = Color3.fromRGB(0, 0, 0)},
 				{Text = "Quick Bar", Icon = "gauge", Color = Color3.fromRGB(46, 230, 110), TextColor = Color3.fromRGB(0, 0, 0)},
 			}
 		end
