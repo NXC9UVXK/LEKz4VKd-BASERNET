@@ -1,10 +1,4 @@
---[[ ============================================================
-  Ro-Netrium V5.10.0 — Updated by Zaycapcay
-  Interface Generation powered by exterminate0
-  PART 1/5 — CORE / SERVICES / THEME DATA / ICONS / HELPERS
-  Paste PART 2, 3, 4, 5 below this in order, THEN execute.
-  DO NOT execute this part alone.
-============================================================ ]]
+--[[ Ro-Netrium V5.11.1 — Updated by Zaycapcay. Execute whole file as ONE loadstring. USAGE at end of file. ]]
 
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -23,7 +17,7 @@ if type(Env) == "table" then Env.ZethHubGeneration = Generation end
 local function purgeOldGuis()
 	local targets = {
 		"Ro-Netrium", "Ro-NetriumUPD", "Ro-NetriumV4", "Ro-NetriumV5",
-		"ZethHubV5", "ZethNotifies", "ZethGameChecker",
+		"ZethHubV5", "ZethNotifies", "ZethGameChecker", "RoNetriumNotifies", "RoNetriumMini",
 		"JoinLeaveNotificationGui", "ZethFallbackNotify",
 	}
 	local parents = {
@@ -54,7 +48,7 @@ end
 purgeOldGuis()
 
 local Library = {
-	Version = "5.10.0",
+	Version = "5.11.1",
 	Accent = Color3.fromRGB(255, 255, 255),
 	Rainbow = true,
 	ToggleKey = Enum.KeyCode.RightShift,
@@ -544,12 +538,7 @@ local function Connect(signal, callback, owner)
 	return conn
 end
 
---// ==========================================================
 --// [1] AUTO-SHRINK TEXT
---// Shrinks TextSize when content is wider than the box.
---// Used by Textbox / Input / Config JSON / RGB / HEX boxes.
---// Final guard: creators also set TextTruncate = AtEnd.
---// ==========================================================
 local function bindAutoShrink(box, baseSize, minSize, owner)
 	baseSize = tonumber(baseSize) or 12
 	minSize = tonumber(minSize) or 8
@@ -891,26 +880,7 @@ function Library:SafeCreateWindow(config)
 	return nil
 end
 
---// ==========================================================
---// END OF PART 1/5
---// PASTE PART 2/5 DIRECTLY BELOW THIS LINE. DO NOT EXECUTE YET.
---// PART 2 = Theme engine, lock mode, reveal, particles, grid,
---//          search backend, save/load v2, notification queue.
---// ==========================================================
 
---// ==========================================================
---// PART 2/5 — THEME ENGINE / LOCK MODE / REVEAL / PARTICLES
---//            GRID / SEARCH BACKEND / SAVE-LOAD V2 / NOTIFY QUEUE
---// Paste directly below PART 1. DO NOT execute yet.
---//
---// Covers:
---// [2]  Save/Load v2: layout includes window SIZE + panel OPEN
---//      states, visibility refresh hook after load, debounced
---//      layout auto-save (_markLayoutDirty)
---// [8]  Search backend: SearchGrouped() -> sections by type
---// [12] Notification queue: max 4 visible, extras wait in line
---// [3]  Every system is its own function/scope (register-safe)
---// ==========================================================
 
 --// ==========================================================
 --// THEME MANAGER
@@ -1149,6 +1119,17 @@ function Library:SetLocked(v)
 			ov.Visible = Library.Locked
 		else
 			table.remove(Library._lockables, i)
+		end
+	end
+	--// [LOCK FIX] one window-wide overlay + UNLOCK pill per window
+	for _, w in ipairs(Library._windows) do
+		if w and not w._destroyed then
+			if w._winLockOverlay and w._winLockOverlay.Parent then
+				w._winLockOverlay.Visible = Library.Locked
+			end
+			if w._winUnlockPill and w._winUnlockPill.Parent then
+				w._winUnlockPill.Visible = Library.Locked
+			end
 		end
 	end
 	if Library.Flags then Library.Flags["RoNet_Locked"] = Library.Locked end
@@ -1562,15 +1543,9 @@ local function registerElement(windowRef, tabRef, tabName, frameRef, cfgRef, ele
 	return objRef
 end
 
---// ==========================================================
 --// SAVE / LOAD / EXPORT / IMPORT — V2 [2]
---// Layout now stores: Main {X,Y,W,H}, QuickBar {X,Y,Open},
---// NetBar {X,Y,Open}, Mini {X,Y}. Drag/resize handlers in
---// PART 5 write these live and call _markLayoutDirty().
---// After load, windows get _refreshVisibility() so floating
---// panel toggles always match the saved flags.
---// ==========================================================
-local SAVE_FOLDER = "ZethHub/Saves"
+local SAVE_FOLDER = "Ro-Netrium/Saves"
+local LEGACY_SAVE_FOLDERS = { "ZethHub/Saves", "Zeutron/Saves", "ZethHub", "Zeutron" }
 
 local function sanitizeFileName(name)
 	name = tostring(name or "autosave")
@@ -1610,6 +1585,32 @@ local function getSaveOptions()
 	if #files == 0 then return { "(no saves)" } end
 	return files
 end
+
+--// [6] one-time migration: old ZethHub / Zeutron save folders
+--// are copied into "Ro-Netrium/Saves" so nothing is lost.
+local legacySavesMigrated = false
+local function migrateLegacySaves()
+	if legacySavesMigrated then return end
+	legacySavesMigrated = true
+	if typeof(listfiles) ~= "function" or typeof(readfile) ~= "function" or typeof(writefile) ~= "function" then return end
+	if #listSaveFiles() > 0 then return end
+	for _, legacy in ipairs(LEGACY_SAVE_FOLDERS) do
+		local ok, files = pcall(listfiles, legacy)
+		if ok and type(files) == "table" then
+			for _, path in ipairs(files) do
+				local name = tostring(path):match("([^/\\]+)%.json$")
+				if name then
+					local okR, content = pcall(readfile, tostring(path))
+					if okR and type(content) == "string" and #content > 0 then
+						pcall(writefile, SAVE_FOLDER .. "/" .. name .. ".json", content)
+					end
+				end
+			end
+		end
+	end
+end
+migrateLegacySaves()
+
 
 local function writeSaveRaw(name, text)
 	if typeof(writefile) ~= "function" then
@@ -1660,7 +1661,7 @@ local function buildPayload(name)
 	pcall(function() placeId = game.PlaceId end)
 	return {
 		Meta = {
-			Library = "ZethHub", Version = "5.10.0",
+			Library = "Ro-Netrium", Version = "5.11.1",
 			SavedAt = os.time(), PlaceId = placeId, FileName = name or Library._saveFile,
 		},
 		LayoutVersion = 2,
@@ -1829,8 +1830,9 @@ function Library:ImportConfig(text)
 	if not ok or type(data) ~= "table" then
 		return false, "Config is not valid JSON."
 	end
-	if type(data.Meta) ~= "table" or data.Meta.Library ~= "ZethHub" then
-		return false, "Config does not belong to ZethHub/Ro-Netrium."
+	if type(data.Meta) ~= "table"
+		or (data.Meta.Library ~= "Ro-Netrium" and data.Meta.Library ~= "ZethHub") then
+		return false, "Config does not belong to Ro-Netrium."
 	end
 	return applyPayload(data)
 end
@@ -1875,20 +1877,14 @@ task.spawn(function()
 	end
 end)
 
---// ==========================================================
 --// NOTIFICATION SYSTEM V2 — X (close) / PIN / QUEUE [12]
---// Max Library.NotificationMax (default 4) visible at once.
---// Extra notifications wait in a queue (cap 30, oldest dropped)
---// and appear as soon as a visible one is dismissed.
---// Pinned notifications keep their slot until dismissed.
---// ==========================================================
 Library.NotificationWidth = Library.NotificationWidth or 320
 Library.NotificationRightOffset = Library.NotificationRightOffset or 16
 Library.NotificationTopOffset = Library.NotificationTopOffset or 12
 Library.MiniSafeMargin = Library.MiniSafeMargin or 8
 
 local NotifGui = Instance.new("ScreenGui")
-NotifGui.Name = "ZethNotifies"
+NotifGui.Name = "RoNetriumNotifies"
 NotifGui.ResetOnSpawn = false
 NotifGui.DisplayOrder = 9999
 NotifGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -1904,7 +1900,7 @@ local notifyList
 local function rebuildNotifyContainer()
 	if not NotifGui or not NotifGui.Parent then
 		NotifGui = Instance.new("ScreenGui")
-		NotifGui.Name = "ZethNotifies"
+		NotifGui.Name = "RoNetriumNotifies"
 		NotifGui.ResetOnSpawn = false
 		NotifGui.DisplayOrder = 9999
 		NotifGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -2260,35 +2256,7 @@ function Library:Notify(...)
 	processNotifyQueue()
 end
 
---// ==========================================================
---// END OF PART 2/5
---// PASTE PART 3/5 DIRECTLY BELOW THIS LINE. DO NOT EXECUTE YET.
---// PART 3 = Window chrome, adaptive multiline tooltip [11],
---// ==========================================================
 
---// ==========================================================
---// PART 3/5 — WINDOW CHROME / LAYOUT / TABS (FIRST HALF)
---// Paste directly below PART 2. DO NOT execute yet.
---//
---// Covers:
---// [5]  Default window 660x460, resize clamp 540x380..1100x760
---// [6]  Sidebar has NO Ping/FPS (only NetBar + Home keep them)
---// [8]  Search popup renders SECTION HEADERS per element type
---// [8F] SEARCH FIX: popup parented to MAIN at a STATIC local
---//      position BELOW the search bar -> can never cover the
---//      input; height clamped; click-outside / Escape closes.
---// [FX] containerList.Padding = UDim.new(0, 8)  (was UDim2 ->
---//      "Unable to assign property Padding. UDim expected")
---// [9]  Tabs queue into window._tabQueue; _PlayIntro (PART 5)
---//      reveals them one-by-one. Window itself pops in scaled.
---// [11] Tooltip: multiline (\n), auto width/height, screen-clamped
---// [2]  Drag/resize write Main {X,Y,W,H} + _markLayoutDirty()
---// [3]  CreateWindow is a thin orchestrator; chrome/layout/panels
---//      are separate functions = fresh register budgets.
---//
---// NOTE: Library._CreateTabImpl stays OPEN at the end of this
---// part. PART 4 continues it (Button..ColorPicker) and closes it.
---// ==========================================================
 
 --// ==========================================================
 --// CREATE WINDOW — THIN ORCHESTRATOR
@@ -2597,7 +2565,25 @@ function Library:_BuildWindowChrome(window, config)
 	titleLbl.LayoutOrder = 3
 	titleLbl.ZIndex = 47
 	titleLbl.Parent = titleRow
-	registerThemeRef(titleLbl, "TextColor3", "Text")
+	--// [RGB TITLE] animated rainbow gradient on the title
+	titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	local titleGrad = Instance.new("UIGradient")
+	titleGrad.Name = "TitleRGB"
+	titleGrad.Color = rainbowSeq()
+	titleGrad.Rotation = 0
+	titleGrad.Parent = titleLbl
+	do
+		local titleAcc = 0
+		Connect(RunService.RenderStepped, function(dt)
+			titleAcc += (tonumber(dt) or 0.016)
+			if titleAcc < 0.03 then return end
+			titleAcc = 0
+			if not titleGrad.Parent then return end
+			local t = ThemeManager.Time
+			titleGrad.Offset = Vector2.new((t * 0.22) % 1, 0)
+			titleGrad.Rotation = math.sin(t * 0.8) * 12
+		end, window)
+	end
 
 	local subLbl = Instance.new("TextLabel")
 	subLbl.Size = UDim2.new(0.6, 0, 0, 14)
@@ -2898,7 +2884,7 @@ function Library:_BuildWindowChrome(window, config)
 		local tagsConfig = config.Tags
 		if tagsConfig == nil then
 			tagsConfig = {
-				{Text = "V5.10.0", Icon = "sparkles", Color = Color3.fromRGB(255, 204, 0), TextColor = Color3.fromRGB(0, 0, 0)},
+				{Text = "V5.11.1", Icon = "sparkles", Color = Color3.fromRGB(255, 204, 0), TextColor = Color3.fromRGB(0, 0, 0)},
 				{Text = "Quick Bar", Icon = "gauge", Color = Color3.fromRGB(46, 230, 110), TextColor = Color3.fromRGB(0, 0, 0)},
 			}
 		end
@@ -3438,7 +3424,7 @@ function Library:_BuildWindowLayout(window, config)
 		window._saveMainLayout = saveMainLayout
 
 		Connect(resizeHandle.InputBegan, function(inp)
-			if Library._confirmOpen or Library._buttonPressLock then return end
+			if Library.Locked or Library._confirmOpen or Library._buttonPressLock then return end
 			if isPressInput(inp) then
 				window._resizing = true
 				resizeChanged = false
@@ -3473,7 +3459,7 @@ function Library:_BuildWindowLayout(window, config)
 		local dragStart, dragOrig
 		local dragChanged = false
 		Connect(topbar.InputBegan, function(inp)
-			if Library._confirmOpen or Library._buttonPressLock then return end
+			if Library.Locked or Library._confirmOpen or Library._buttonPressLock then return end
 			if isPressInput(inp) then
 				window._dragging = true
 				dragChanged = false
@@ -3508,12 +3494,7 @@ function Library:_BuildWindowLayout(window, config)
 	end
 end
 
---// ==========================================================
 --// TAB IMPLEMENTATION — FIRST HALF
---// [9] Tabs created before the intro finishes are hidden and
---// queued; _PlayIntro (PART 5) shows them sequentially.
---// THIS FUNCTION STAYS OPEN — PART 4 CONTINUES IT.
---// ==========================================================
 function Library._CreateTabImpl(window, name, icon)
 	local tabScroll = window._tabScroll
 	local container = window._container
@@ -3634,7 +3615,10 @@ function Library._CreateTabImpl(window, name, icon)
 			Tween(btn, .2, {BackgroundColor3 = curAccent(), BackgroundTransparency = 1})
 		end
 	end, window)
-	Connect(btn.MouseButton1Click, function() tab:Activate() end, window)
+	Connect(btn.MouseButton1Click, function()
+		if Library.Locked then return end
+		tab:Activate()
+	end, window)
 	window:onAccent(function(c)
 		ind.BackgroundColor3 = c
 		if window.currentTab == tabContent then btn.BackgroundColor3 = c end
@@ -3966,17 +3950,27 @@ function Library._CreateTabImpl(window, name, icon)
 		lbl.TextTruncate = Enum.TextTruncate.AtEnd
 		lbl.Parent = f
 		registerThemeRef(lbl, "TextColor3", "Text")
-		local val = Instance.new("TextLabel")
+		--// [SLIDER INPUT] click the value to type an exact number
+		local val = Instance.new("TextBox")
+		val.Name = "ValueInput"
 		val.Size = UDim2.new(0.4, -12, 0, 16)
 		val.Position = UDim2.new(0.6, 0, 0, 7)
+		val.BackgroundColor3 = Theme.Background
 		val.BackgroundTransparency = 1
+		val.BorderSizePixel = 0
 		val.Text = tostring(value)
+		val.PlaceholderText = ""
+		val.PlaceholderColor3 = Theme.SubText
 		val.TextColor3 = col or window.accent
 		val.TextSize = 13
 		val.Font = Enum.Font.GothamBold
 		val.TextXAlignment = Enum.TextXAlignment.Right
 		val.TextYAlignment = Enum.TextYAlignment.Center
+		val.ClearTextOnFocus = false
+		val.TextEditable = true
+		val.TextTruncate = Enum.TextTruncate.AtEnd
 		val.Parent = f
+		Corner(val, 4)
 		local track = Instance.new("Frame")
 		track.Size = UDim2.new(1, -24, 0, 6)
 		track.Position = UDim2.new(0, 12, 0, 30)
@@ -4011,18 +4005,21 @@ function Library._CreateTabImpl(window, name, icon)
 			local v = n * step
 			return math.floor(v * 1000000 + 0.5) / 1000000
 		end
+		local editingValue = false
 		local function apply(v, fire)
 			value = math.clamp(snap(v), min, max)
 			local range = math.max(0.0001, max - min)
 			local rel = (value - min) / range
 			fill.Size = UDim2.new(rel, 0, 1, 0)
 			knob.Position = UDim2.new(rel, -6, 0.5, -6)
-			if cfg.Format then
-				val.Text = cfg.Format(value)
-			elseif step < 1 then
-				val.Text = string.format("%.2f", value)
-			else
-				val.Text = tostring(value)
+			if not editingValue then
+				if cfg.Format then
+					val.Text = cfg.Format(value)
+				elseif step < 1 then
+					val.Text = string.format("%.2f", value)
+				else
+					val.Text = tostring(value)
+				end
 			end
 			if cfg.Flag then Library.Flags[cfg.Flag] = value end
 			if fire and cfg.Callback then task.spawn(cfg.Callback, value) end
@@ -4055,6 +4052,31 @@ function Library._CreateTabImpl(window, name, icon)
 		end, window)
 		hoverBorder(f, s, function() return col or window.accent end)
 		addTooltip(f, cfg.Tooltip)
+		--// [SLIDER INPUT] Enter/commit: the typed number is
+		--// clamped to Min/Max and snapped to Step
+		--// (150 on a 0-100 slider becomes 100)
+		Connect(val.Focused, function()
+			if Library.Locked then
+				pcall(function() val:ReleaseFocus() end)
+				return
+			end
+			editingValue = true
+			val.BackgroundTransparency = 0.85
+			val.Text = tostring(value)
+		end, window)
+		Connect(val.FocusLost, function()
+			if not editingValue then return end
+			editingValue = false
+			val.BackgroundTransparency = 1
+			local raw = tostring(val.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+			local num = tonumber(raw)
+			if num and num == num then
+				apply(num, true)
+			else
+				apply(value, false)
+			end
+		end, window)
+
 		local obj = { Set = function(self, v) apply(v, true) end }
 		registerElement(window, tab, name, f, cfg, "slider", obj)
 		return obj
@@ -4330,8 +4352,8 @@ function Library._CreateTabImpl(window, name, icon)
 		local col = cfg.Color
 		local headerH = H_ELEMENT
 		local gap = 4
-		local listH = math.min(#options * 30, 150)
-		local openH = headerH + gap + listH + 6
+		local SEARCH_H = 28
+		local listH, openH = 0, 0
 		local f, s = elementFrame(headerH)
 		f.ClipsDescendants = true
 
@@ -4404,6 +4426,61 @@ function Library._CreateTabImpl(window, name, icon)
 		listLayout.Parent = list
 
 		local isOpen = false
+		local optionRecords = {}
+
+		local function computeHeights(visibleCount)
+			listH = math.min(visibleCount * 30 + SEARCH_H, 168)
+			openH = headerH + gap + listH + 6
+		end
+		computeHeights(#options)
+
+		--// [SEARCH] filter box on top of the option list
+		local searchRow = Instance.new("Frame")
+		searchRow.Name = "SearchRow"
+		searchRow.Size = UDim2.new(1, 0, 0, 24)
+		searchRow.BackgroundColor3 = Theme.Background
+		searchRow.BackgroundTransparency = 0.25
+		searchRow.BorderSizePixel = 0
+		searchRow.LayoutOrder = -1
+		searchRow.Parent = list
+		Corner(searchRow, 5)
+		registerThemeRef(searchRow, "BackgroundColor3", "Background")
+		local searchIco = makeIcon(searchRow, "search", UDim2.new(0, 12, 0, 12), UDim2.new(0, 7, 0.5, -6), Theme.SubText)
+		if searchIco then registerThemeRef(searchIco, "ImageColor3", "SubText") end
+		local searchBox = Instance.new("TextBox")
+		searchBox.Name = "OptionSearch"
+		searchBox.Size = UDim2.new(1, -28, 1, 0)
+		searchBox.Position = UDim2.new(0, 25, 0, 0)
+		searchBox.BackgroundTransparency = 1
+		searchBox.PlaceholderText = "Search options..."
+		searchBox.PlaceholderColor3 = Theme.SubText
+		searchBox.Text = ""
+		searchBox.TextColor3 = Theme.Text
+		searchBox.TextSize = 11
+		searchBox.Font = Enum.Font.Gotham
+		searchBox.TextXAlignment = Enum.TextXAlignment.Left
+		searchBox.TextYAlignment = Enum.TextYAlignment.Center
+		searchBox.ClearTextOnFocus = false
+		searchBox.TextTruncate = Enum.TextTruncate.AtEnd
+		searchBox.Parent = searchRow
+		registerThemeRef(searchBox, "TextColor3", "Text")
+		registerThemeRef(searchBox, "PlaceholderColor3", "SubText")
+
+		local noResult = Instance.new("TextLabel")
+		noResult.Name = "NoResult"
+		noResult.Size = UDim2.new(1, 0, 0, 22)
+		noResult.BackgroundTransparency = 1
+		noResult.Text = "No matching options"
+		noResult.TextColor3 = Theme.SubText
+		noResult.TextSize = 11
+		noResult.Font = Enum.Font.Gotham
+		noResult.TextXAlignment = Enum.TextXAlignment.Center
+		noResult.TextYAlignment = Enum.TextYAlignment.Center
+		noResult.LayoutOrder = 9999
+		noResult.Visible = false
+		noResult.Parent = list
+		registerThemeRef(noResult, "TextColor3", "SubText")
+
 		local function toggleOpen()
 			isOpen = not isOpen
 			if isOpen then
@@ -4414,8 +4491,26 @@ function Library._CreateTabImpl(window, name, icon)
 				Tween(f, .3, {Size = UDim2.new(1, 0, 0, headerH)})
 				Tween(list, .3, {Size = UDim2.new(1, -12, 0, 0)})
 				Tween(arrow, .3, {Rotation = 90, TextColor3 = Theme.SubText})
+				if searchBox.Text ~= "" then searchBox.Text = "" end
 			end
 		end
+
+		local function applySearch()
+			local q = string.lower(tostring(searchBox.Text or "")):gsub("^%s+", ""):gsub("%s+$", "")
+			local visibleCount = 0
+			for _, rec in ipairs(optionRecords) do
+				local match = (q == "") or (string.find(string.lower(rec.text), q, 1, true) ~= nil)
+				if rec.btn.Parent then rec.btn.Visible = match end
+				if match then visibleCount += 1 end
+			end
+			noResult.Visible = (visibleCount == 0)
+			computeHeights(math.max(visibleCount, 1))
+			if isOpen then
+				Tween(f, .25, {Size = UDim2.new(1, 0, 0, openH)})
+				Tween(list, .25, {Size = UDim2.new(1, -12, 0, listH)})
+			end
+		end
+		Connect(searchBox:GetPropertyChangedSignal("Text"), applySearch, window)
 		local function setValue(t)
 			valueFull = tostring(t or "")
 			refreshVal()
@@ -4436,6 +4531,7 @@ function Library._CreateTabImpl(window, name, icon)
 			o.TextYAlignment = Enum.TextYAlignment.Center
 			o.TextTruncate = Enum.TextTruncate.AtEnd
 			o.AutoButtonColor = false
+			o.LayoutOrder = #optionRecords + 1
 			o.Parent = list
 			Corner(o, 5)
 			Pad(o, 0, 8, 0, 8)
@@ -4451,6 +4547,7 @@ function Library._CreateTabImpl(window, name, icon)
 				toggleOpen()
 				if cfg.Callback then task.spawn(cfg.Callback, opt) end
 			end, window)
+			optionRecords[#optionRecords + 1] = {btn = o, text = opt}
 		end
 		for _, opt in ipairs(options) do addOption(opt) end
 
@@ -4469,13 +4566,15 @@ function Library._CreateTabImpl(window, name, icon)
 
 		local obj = {
 			Refresh = function(self, newOpts)
-				for _, c in ipairs(list:GetChildren()) do
-					if c:IsA("TextButton") then c:Destroy() end
+				for _, rec in ipairs(optionRecords) do
+					if rec.btn and rec.btn.Parent then rec.btn:Destroy() end
 				end
+				optionRecords = {}
 				options = newOpts or {}
-				listH = math.min(#options * 30, 150)
-				openH = headerH + gap + listH + 6
+				if searchBox.Text ~= "" then searchBox.Text = "" end
+				computeHeights(#options)
 				for _, opt in ipairs(options) do addOption(opt) end
+				noResult.Visible = false
 				refreshVal()
 				if isOpen then
 					Tween(f, .25, {Size = UDim2.new(1, 0, 0, openH)})
@@ -4503,6 +4602,7 @@ function Library._CreateTabImpl(window, name, icon)
 		local actionH = 30
 		local optH = 30
 		local maxList = 180
+		local SEARCH_H = 26
 		local selected, selectedMap = {}, {}
 
 		local function initSelected(def)
@@ -4522,7 +4622,7 @@ function Library._CreateTabImpl(window, name, icon)
 		end
 		initSelected(cfg.Default)
 
-		local listH = math.min(#options * optH + actionH, maxList)
+		local listH = math.min(#options * optH + actionH + SEARCH_H, maxList)
 		local openH = headerH + gap + listH + 6
 		local f, s = elementFrame(headerH)
 		f.ClipsDescendants = true
@@ -4635,6 +4735,7 @@ function Library._CreateTabImpl(window, name, icon)
 		end
 
 		local optionRows = {}
+		local optionOrder = {}
 		local function refreshRowVisual(opt)
 			local row = optionRows[opt]
 			if not row then return end
@@ -4751,15 +4852,87 @@ function Library._CreateTabImpl(window, name, icon)
 				toggleOption(opt)
 			end, window)
 			optionRows[opt] = {row = row, box = box, check = check, lbl = lblOpt}
+			optionOrder[#optionOrder + 1] = opt
 			refreshRowVisual(opt)
 		end
 		for i, opt in ipairs(options) do addOption(opt, i) end
 
 		local isOpen = false
+
+		--// [SEARCH] filter box on top of the option list
+		local searchRow = Instance.new("Frame")
+		searchRow.Name = "SearchRow"
+		searchRow.Size = UDim2.new(1, 0, 0, 22)
+		searchRow.BackgroundColor3 = Theme.Background
+		searchRow.BackgroundTransparency = 0.25
+		searchRow.BorderSizePixel = 0
+		searchRow.LayoutOrder = -1
+		searchRow.Parent = list
+		Corner(searchRow, 5)
+		registerThemeRef(searchRow, "BackgroundColor3", "Background")
+		local searchIco = makeIcon(searchRow, "search", UDim2.new(0, 12, 0, 12), UDim2.new(0, 7, 0.5, -6), Theme.SubText)
+		if searchIco then registerThemeRef(searchIco, "ImageColor3", "SubText") end
+		local searchBox = Instance.new("TextBox")
+		searchBox.Name = "OptionSearch"
+		searchBox.Size = UDim2.new(1, -28, 1, 0)
+		searchBox.Position = UDim2.new(0, 25, 0, 0)
+		searchBox.BackgroundTransparency = 1
+		searchBox.PlaceholderText = "Search options..."
+		searchBox.PlaceholderColor3 = Theme.SubText
+		searchBox.Text = ""
+		searchBox.TextColor3 = Theme.Text
+		searchBox.TextSize = 11
+		searchBox.Font = Enum.Font.Gotham
+		searchBox.TextXAlignment = Enum.TextXAlignment.Left
+		searchBox.TextYAlignment = Enum.TextYAlignment.Center
+		searchBox.ClearTextOnFocus = false
+		searchBox.TextTruncate = Enum.TextTruncate.AtEnd
+		searchBox.Parent = searchRow
+		registerThemeRef(searchBox, "TextColor3", "Text")
+		registerThemeRef(searchBox, "PlaceholderColor3", "SubText")
+
+		local noResult = Instance.new("TextLabel")
+		noResult.Name = "NoResult"
+		noResult.Size = UDim2.new(1, 0, 0, 20)
+		noResult.BackgroundTransparency = 1
+		noResult.Text = "No matching options"
+		noResult.TextColor3 = Theme.SubText
+		noResult.TextSize = 11
+		noResult.Font = Enum.Font.Gotham
+		noResult.TextXAlignment = Enum.TextXAlignment.Center
+		noResult.TextYAlignment = Enum.TextYAlignment.Center
+		noResult.LayoutOrder = 9999
+		noResult.Visible = false
+		noResult.Parent = list
+		registerThemeRef(noResult, "TextColor3", "SubText")
+
+		local visibleCount = #options
+		local function applySearch()
+			local q = string.lower(tostring(searchBox.Text or "")):gsub("^%s+", ""):gsub("%s+$", "")
+			local count = 0
+			for _, opt in ipairs(optionOrder) do
+				local rec = optionRows[opt]
+				if rec and rec.row and rec.row.Parent then
+					local match = (q == "") or (string.find(string.lower(opt), q, 1, true) ~= nil)
+					rec.row.Visible = match
+					if match then count += 1 end
+				end
+			end
+			noResult.Visible = (count == 0 and #optionOrder > 0)
+			visibleCount = count
+			listH = math.min(math.max(count, 1) * optH + actionH + SEARCH_H, maxList)
+			openH = headerH + gap + listH + 6
+			if isOpen then
+				Tween(f, .25, {Size = UDim2.new(1, 0, 0, openH)})
+				Tween(list, .25, {Size = UDim2.new(1, -12, 0, listH)})
+			end
+		end
+		Connect(searchBox:GetPropertyChangedSignal("Text"), applySearch, window)
+
 		local function toggleOpen()
 			isOpen = not isOpen
 			if isOpen then
-				listH = math.min(#options * optH + actionH, maxList)
+				listH = math.min(math.max(visibleCount, 1) * optH + actionH + SEARCH_H, maxList)
 				openH = headerH + gap + listH + 6
 				Tween(f, .3, {Size = UDim2.new(1, 0, 0, openH)})
 				Tween(list, .3, {Size = UDim2.new(1, -12, 0, listH)})
@@ -4768,6 +4941,7 @@ function Library._CreateTabImpl(window, name, icon)
 				Tween(f, .3, {Size = UDim2.new(1, 0, 0, headerH)})
 				Tween(list, .3, {Size = UDim2.new(1, -12, 0, 0)})
 				Tween(arrow, .3, {Rotation = 90, TextColor3 = Theme.SubText})
+				if searchBox.Text ~= "" then searchBox.Text = "" end
 			end
 		end
 		local head = Instance.new("TextButton")
@@ -4790,6 +4964,7 @@ function Library._CreateTabImpl(window, name, icon)
 					if c:IsA("TextButton") then c:Destroy() end
 				end
 				optionRows = {}
+				optionOrder = {}
 				options = {}
 				for _, v in ipairs(newOpts or {}) do table.insert(options, tostring(v)) end
 				local newMap = {}
@@ -4802,9 +4977,12 @@ function Library._CreateTabImpl(window, name, icon)
 				selectedMap = {}
 				for _, opt in ipairs(selected) do selectedMap[opt] = true end
 				for i, opt in ipairs(options) do addOption(opt, i) end
+				if searchBox.Text ~= "" then searchBox.Text = "" end
+				noResult.Visible = false
+				visibleCount = #options
 				refreshAllVisuals()
 				if isOpen then
-					listH = math.min(#options * optH + actionH, maxList)
+					listH = math.min(#options * optH + actionH + SEARCH_H, maxList)
 					openH = headerH + gap + listH + 6
 					Tween(f, .25, {Size = UDim2.new(1, 0, 0, openH)})
 					Tween(list, .25, {Size = UDim2.new(1, -12, 0, listH)})
@@ -5406,27 +5584,7 @@ function Library._CreateTabImpl(window, name, icon)
 	return tab
 end
 
---// ==========================================================
---// END OF PART 4/5 — Library._CreateTabImpl IS NOW CLOSED.
---// PASTE PART 5/5 DIRECTLY BELOW THIS LINE, THEN EXECUTE.
---// ==========================================================
 
---// ==========================================================
---// PART 5/5 — PANELS / BUILT-IN TABS / DESTROY / BOOT (FINAL)
---// Paste directly below PART 4, THEN EXECUTE the whole file.
---//
---// Covers:
---// [1]  MINI-BOX LOAD FIX: saved position validated + clamped to
---//      the current viewport on load, Visible forced true, no
---//      CurrentCamera-nil crash, auto re-clamp on resize /
---//      orientation change, + window:ResetMiniPosition()
---// [2]  QuickBar/NetBar/Mini save {X,Y,Open}; layout v2 restore
---//      (position + size + open states); flag-driven visibility
---// [7]  Website card -> "COMING SOON" badge frame
---// [9]  _PlayIntro reveals queued tabs one-by-one (anti-lag)
---// [10] Each built-in tab wrapped in xpcall -> fallback notify
---// [3]  Every panel/tab = its own function (register-safe)
---// ==========================================================
 
 --// ==========================================================
 --// MODAL PARTICLE BACKGROUND (self-cleanup)
@@ -5741,12 +5899,7 @@ local function buildActionConfirm(window)
 	end
 end
 
---// ==========================================================
 --// MINI TOGGLE / MINI-BOX  [1] SAFE SAVE + SAFE LOAD
---// Free drag, no clamp while dragging. On SAVE and on LOAD the
---// position is validated + clamped into the current viewport,
---// so the box can never be restored off-screen ("hilang").
---// ==========================================================
 local function buildMiniToggle(window)
 	if not window or window._destroyed then return end
 	local gui = window._gui
@@ -5758,7 +5911,7 @@ local function buildMiniToggle(window)
 	local MINI_W, MINI_H, MINI_ICON, MINI_LINE = 168, 42, 22, 3
 
 	local MiniToggle = Instance.new("TextButton")
-	MiniToggle.Name = "ZethHubMini"
+	MiniToggle.Name = "RoNetriumMini"
 	MiniToggle.AnchorPoint = Vector2.new(0.5, 0.5)
 	MiniToggle.Position = UDim2.new(0, 112, 0.5, 0)
 	MiniToggle.Size = UDim2.new(0, MINI_W, 0, MINI_H)
@@ -6025,6 +6178,7 @@ local function buildMiniToggle(window)
 
 	if window._minimizeButton then
 		Connect(window._minimizeButton.MouseButton1Click, function()
+			if Library.Locked then return end
 			window:Toggle(false)
 		end, window)
 	end
@@ -6324,6 +6478,7 @@ local function buildQuickBar(window, config)
 	local qbDrag, qbStart, qbMoved = false, nil, 0
 	local qbOrigX, qbOrigY = 0, 92
 	Connect(qbHeader.InputBegan, function(inp)
+		if Library.Locked then return end
 		if isPressInput(inp) then
 			qbDrag = true
 			qbMoved = 0
@@ -6346,6 +6501,7 @@ local function buildQuickBar(window, config)
 		end
 	end, window)
 	Connect(qbHeader.MouseButton1Click, function()
+		if Library.Locked then return end
 		if qbMoved > 6 then return end
 		setQuickBarOpen(not qbOpen)
 		saveQB()
@@ -6512,6 +6668,7 @@ local function buildNetBar(window, config)
 	local nsbDrag, nsbStart, nsbMoved = false, nil, 0
 	local nsbOrigX, nsbOrigY = 0, 130
 	Connect(nsbHeader.InputBegan, function(inp)
+		if Library.Locked then return end
 		if isPressInput(inp) then
 			nsbDrag = true
 			nsbMoved = 0
@@ -6534,6 +6691,7 @@ local function buildNetBar(window, config)
 		end
 	end, window)
 	Connect(nsbHeader.MouseButton1Click, function()
+		if Library.Locked then return end
 		if nsbMoved > 6 then return end
 		setNetStatsBarOpen(not nsbOpen)
 		saveNSB()
@@ -6554,6 +6712,983 @@ local function buildNetBar(window, config)
 	window.ToggleNetPerformanceBar = window.ToggleNetStatsBar
 end
 
+--// SERVER PANEL (built-in, works in ANY game)
+local function buildServerPanel(window, config)
+	if config.ServerPanel == false then return end
+	local gui = window._gui
+	local registerThemeRef = window._registerThemeRef
+	local SP_W, SP_HEADER_H, SP_MAX_BODY = 320, 30, 384
+	local SP_GREEN = Color3.fromRGB(46, 230, 110)
+	local SP_CYAN = Color3.fromRGB(0, 245, 195)
+
+	local sp = {
+		list = {}, loading = false, sortMode = "Default Sort", hideFull = false,
+		joinBtns = {}, open = true, visible = true,
+	}
+
+	local frame = Instance.new("Frame")
+	frame.Name = "ServerPanel"
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Position = UDim2.new(0.5, -300, 0, 92)
+	frame.Size = UDim2.new(0, SP_W, 0, SP_HEADER_H)
+	frame.BackgroundColor3 = Theme.Background
+	frame.BackgroundTransparency = 0.12
+	frame.BorderSizePixel = 0
+	frame.ClipsDescendants = true
+	frame.ZIndex = 70
+	frame.Parent = gui
+	Corner(frame, 9)
+	registerThemeRef(frame, "BackgroundColor3", "Background")
+	registerRGB(Stroke(frame, Color3.new(1, 1, 1), 1.6))
+	window._spFrame = frame
+
+	local header = Instance.new("TextButton")
+	header.Name = "Header"
+	header.Size = UDim2.new(1, 0, 0, SP_HEADER_H)
+	header.BackgroundTransparency = 1
+	header.Text = ""
+	header.AutoButtonColor = false
+	header.ZIndex = 71
+	header.Parent = frame
+	local spIcon = makeIcon(header, "server", UDim2.new(0, 14, 0, 14), UDim2.new(0, 10, 0.5, -7), Theme.Text)
+	if spIcon then registerThemeRef(spIcon, "ImageColor3", "Text") end
+	local spTitle = Instance.new("TextLabel")
+	spTitle.Size = UDim2.new(1, -60, 1, 0)
+	spTitle.Position = UDim2.new(0, 30, 0, 0)
+	spTitle.BackgroundTransparency = 1
+	spTitle.Text = config.ServerPanelTitle or "Server Panel"
+	spTitle.TextColor3 = Theme.Text
+	spTitle.TextSize = 12
+	spTitle.Font = Enum.Font.GothamBold
+	spTitle.TextXAlignment = Enum.TextXAlignment.Left
+	spTitle.TextYAlignment = Enum.TextYAlignment.Center
+	spTitle.ZIndex = 71
+	spTitle.Parent = header
+	registerThemeRef(spTitle, "TextColor3", "Text")
+	local spChevron = Instance.new("TextLabel")
+	spChevron.Size = UDim2.new(0, 16, 0, 16)
+	spChevron.Position = UDim2.new(1, -24, 0.5, -8)
+	spChevron.BackgroundTransparency = 1
+	spChevron.Text = ">"
+	spChevron.TextColor3 = Theme.SubText
+	spChevron.TextSize = 14
+	spChevron.Font = Enum.Font.GothamBold
+	spChevron.Rotation = 90
+	spChevron.ZIndex = 71
+	spChevron.Parent = header
+	registerThemeRef(spChevron, "TextColor3", "SubText")
+
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "Scroll"
+	scroll.Size = UDim2.new(1, -10, 1, -SP_HEADER_H - 4)
+	scroll.Position = UDim2.new(0, 5, 0, SP_HEADER_H + 2)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+	scroll.ScrollBarThickness = 3
+	scroll.ScrollBarImageColor3 = Theme.Border
+	scroll.ZIndex = 71
+	scroll.Parent = frame
+	registerThemeRef(scroll, "ScrollBarImageColor3", "Border")
+
+	local body = Instance.new("Frame")
+	body.Name = "Body"
+	body.Size = UDim2.new(1, -6, 0, 0)
+	body.AutomaticSize = Enum.AutomaticSize.Y
+	body.BackgroundTransparency = 1
+	body.BorderSizePixel = 0
+	body.ZIndex = 72
+	body.Parent = scroll
+	local bodyList = Instance.new("UIListLayout")
+	bodyList.SortOrder = Enum.SortOrder.LayoutOrder
+	bodyList.Padding = UDim.new(0, 6)
+	bodyList.Parent = body
+	local bodyPad = Instance.new("UIPadding")
+	bodyPad.PaddingBottom = UDim.new(0, 4)
+	bodyPad.Parent = body
+
+	local spRenderServers -- forward declared (used by sort/filter controls)
+
+	--// card factory (Quick Bar style)
+	local function spCard(order, title, dotColor)
+		local card = Instance.new("Frame")
+		card.Name = "SPCard"
+		card.Size = UDim2.new(1, 0, 0, 0)
+		card.AutomaticSize = Enum.AutomaticSize.Y
+		card.BackgroundColor3 = Theme.Element
+		card.BackgroundTransparency = 0.35
+		card.BorderSizePixel = 0
+		card.LayoutOrder = order
+		card.ZIndex = 72
+		card.Parent = body
+		Corner(card, 8)
+		registerThemeRef(card, "BackgroundColor3", "Element")
+		local cPad = Instance.new("UIPadding")
+		cPad.PaddingTop = UDim.new(0, 8)
+		cPad.PaddingBottom = UDim.new(0, 8)
+		cPad.PaddingLeft = UDim.new(0, 8)
+		cPad.PaddingRight = UDim.new(0, 8)
+		cPad.Parent = card
+		local cList = Instance.new("UIListLayout")
+		cList.SortOrder = Enum.SortOrder.LayoutOrder
+		cList.Padding = UDim.new(0, 5)
+		cList.Parent = card
+		local head = Instance.new("Frame")
+		head.Size = UDim2.new(1, 0, 0, 14)
+		head.BackgroundTransparency = 1
+		head.BorderSizePixel = 0
+		head.LayoutOrder = 0
+		head.ZIndex = 73
+		head.Parent = card
+		local dot = Instance.new("Frame")
+		dot.Size = UDim2.new(0, 6, 0, 6)
+		dot.Position = UDim2.new(0, 2, 0.5, -3)
+		dot.BackgroundColor3 = dotColor or window.accent
+		dot.BorderSizePixel = 0
+		dot.ZIndex = 74
+		dot.Parent = head
+		Corner(dot, 99)
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(1, -14, 1, 0)
+		lbl.Position = UDim2.new(0, 14, 0, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Text = title
+		lbl.TextColor3 = Theme.SubText
+		lbl.TextSize = 9
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.TextYAlignment = Enum.TextYAlignment.Center
+		lbl.ZIndex = 74
+		lbl.Parent = head
+		registerThemeRef(lbl, "TextColor3", "SubText")
+		return card, lbl, dot
+	end
+
+	--// connection emoji per server (public API has no region
+	--// field, so the emoji follows the server's own ping)
+	local function spPingEmoji(p)
+		if p <= 60 then return "🟢"
+		elseif p <= 120 then return "🟡"
+		elseif p <= 200 then return "🟠"
+		else return "🔴" end
+	end
+
+	local function spHttpJson(url)
+		local ok, body = pcall(function() return game:HttpGet(url) end)
+		if ok and type(body) == "string" and #body > 10 then
+			local ok2, data = pcall(function() return HttpService:JSONDecode(body) end)
+			if ok2 and type(data) == "table" and type(data.data) == "table" then return data end
+		end
+		return nil
+	end
+
+	local function spMyPing()
+		local p = 50
+		pcall(function() p = math.round(LocalPlayer:GetNetworkPing() * 1000) end)
+		if p <= 0 then p = 50 end
+		return p
+	end
+
+	--// ===== CARD 1: PLAYER PROFILE =====
+	local profCard = spCard(1, "PLAYER PROFILE", SP_GREEN)
+	local profRow = Instance.new("Frame")
+	profRow.Size = UDim2.new(1, 0, 0, 44)
+	profRow.BackgroundTransparency = 1
+	profRow.LayoutOrder = 1
+	profRow.ZIndex = 73
+	profRow.Parent = profCard
+	local avatar = Instance.new("ImageLabel")
+	avatar.Size = UDim2.new(0, 40, 0, 40)
+	avatar.Position = UDim2.new(0, 0, 0, 0)
+	avatar.BackgroundColor3 = Theme.Background
+	avatar.BorderSizePixel = 0
+	avatar.Image = "rbxthumb://type=AvatarHeadShot&id=" .. LocalPlayer.UserId .. "&w=150&h=150"
+	avatar.ZIndex = 74
+	avatar.Parent = profRow
+	Corner(avatar, 99)
+	registerThemeRef(avatar, "BackgroundColor3", "Background")
+	registerRGB(Stroke(avatar, Color3.new(1, 1, 1), 1.6))
+	local profName = Instance.new("TextLabel")
+	profName.Size = UDim2.new(1, -48, 0, 14)
+	profName.Position = UDim2.new(0, 48, 0, 2)
+	profName.BackgroundTransparency = 1
+	profName.Text = LocalPlayer.DisplayName
+	profName.TextColor3 = Theme.Text
+	profName.TextSize = 12
+	profName.Font = Enum.Font.GothamBold
+	profName.TextXAlignment = Enum.TextXAlignment.Left
+	profName.TextTruncate = Enum.TextTruncate.AtEnd
+	profName.ZIndex = 74
+	profName.Parent = profRow
+	registerThemeRef(profName, "TextColor3", "Text")
+	local profUser = Instance.new("TextLabel")
+	profUser.Size = UDim2.new(1, -48, 0, 12)
+	profUser.Position = UDim2.new(0, 48, 0, 17)
+	profUser.BackgroundTransparency = 1
+	profUser.Text = "@" .. LocalPlayer.Name
+	profUser.TextColor3 = Theme.SubText
+	profUser.TextSize = 10
+	profUser.Font = Enum.Font.Gotham
+	profUser.TextXAlignment = Enum.TextXAlignment.Left
+	profUser.TextTruncate = Enum.TextTruncate.AtEnd
+	profUser.ZIndex = 74
+	profUser.Parent = profRow
+	registerThemeRef(profUser, "TextColor3", "SubText")
+	local profStats = Instance.new("TextLabel")
+	profStats.Size = UDim2.new(1, -48, 0, 12)
+	profStats.Position = UDim2.new(0, 48, 0, 31)
+	profStats.BackgroundTransparency = 1
+	profStats.Text = "PLAYERS: --   PING: -- ms"
+	profStats.TextColor3 = window.accent
+	profStats.TextSize = 10
+	profStats.Font = Enum.Font.GothamBold
+	profStats.TextXAlignment = Enum.TextXAlignment.Left
+	profStats.TextTruncate = Enum.TextTruncate.AtEnd
+	profStats.ZIndex = 74
+	profStats.Parent = profRow
+	window:onAccent(function(c) if profStats.Parent then profStats.TextColor3 = c end end)
+
+	--// ===== CARD 2: GAME & SERVER (auto-detected game) =====
+	local gameCard = spCard(2, "GAME & SERVER", SP_CYAN)
+	local gameRow = Instance.new("Frame")
+	gameRow.Size = UDim2.new(1, 0, 0, 40)
+	gameRow.BackgroundTransparency = 1
+	gameRow.LayoutOrder = 1
+	gameRow.ZIndex = 73
+	gameRow.Parent = gameCard
+	local gameIcon = Instance.new("ImageLabel")
+	gameIcon.Size = UDim2.new(0, 36, 0, 36)
+	gameIcon.Position = UDim2.new(0, 2, 0, 2)
+	gameIcon.BackgroundColor3 = Theme.Background
+	gameIcon.BorderSizePixel = 0
+	gameIcon.Image = "rbxthumb://type=GameIcon&id=" .. tostring(game.PlaceId) .. "&w=150&h=150"
+	gameIcon.ZIndex = 74
+	gameIcon.Parent = gameRow
+	Corner(gameIcon, 8)
+	registerThemeRef(gameIcon, "BackgroundColor3", "Background")
+	local gameName = Instance.new("TextLabel")
+	gameName.Size = UDim2.new(1, -46, 0, 14)
+	gameName.Position = UDim2.new(0, 46, 0, 0)
+	gameName.BackgroundTransparency = 1
+	gameName.Text = "Detecting game..."
+	gameName.TextColor3 = Theme.Text
+	gameName.TextSize = 11
+	gameName.Font = Enum.Font.GothamBold
+	gameName.TextXAlignment = Enum.TextXAlignment.Left
+	gameName.TextTruncate = Enum.TextTruncate.AtEnd
+	gameName.ZIndex = 74
+	gameName.Parent = gameRow
+	registerThemeRef(gameName, "TextColor3", "Text")
+	local gameSub = Instance.new("TextLabel")
+	gameSub.Size = UDim2.new(1, -46, 0, 24)
+	gameSub.Position = UDim2.new(0, 46, 0, 15)
+	gameSub.BackgroundTransparency = 1
+	gameSub.Text = "PlaceId: " .. tostring(game.PlaceId)
+	gameSub.TextColor3 = Theme.SubText
+	gameSub.TextSize = 9
+	gameSub.Font = Enum.Font.Code
+	gameSub.TextXAlignment = Enum.TextXAlignment.Left
+	gameSub.TextWrapped = true
+	gameSub.ZIndex = 74
+	gameSub.Parent = gameRow
+	registerThemeRef(gameSub, "TextColor3", "SubText")
+	task.spawn(function()
+		local name = "Unknown Place"
+		pcall(function()
+			local info = game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+			if info and info.Name then name = info.Name end
+		end)
+		if gameName.Parent and not window._destroyed then
+			gameName.Text = name
+		end
+	end)
+
+	local jobRow = Instance.new("Frame")
+	jobRow.Size = UDim2.new(1, 0, 0, 16)
+	jobRow.BackgroundTransparency = 1
+	jobRow.LayoutOrder = 2
+	jobRow.ZIndex = 74
+	jobRow.Parent = gameCard
+	local jobLbl = Instance.new("TextLabel")
+	jobLbl.Size = UDim2.new(1, -64, 1, 0)
+	jobLbl.BackgroundTransparency = 1
+	jobLbl.Text = "ID: " .. (game.JobId ~= "" and game.JobId or "Private Instance")
+	jobLbl.TextColor3 = SP_CYAN
+	jobLbl.TextSize = 8
+	jobLbl.Font = Enum.Font.Code
+	jobLbl.TextXAlignment = Enum.TextXAlignment.Left
+	jobLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	jobLbl.ZIndex = 75
+	jobLbl.Parent = jobRow
+	local copyIdBtn = Instance.new("TextButton")
+	copyIdBtn.Size = UDim2.new(0, 58, 1, 0)
+	copyIdBtn.Position = UDim2.new(1, -58, 0, 0)
+	copyIdBtn.BackgroundColor3 = window.accent
+	copyIdBtn.BorderSizePixel = 0
+	copyIdBtn.Text = "COPY ID"
+	copyIdBtn.TextColor3 = Theme.Text
+	copyIdBtn.TextSize = 8
+	copyIdBtn.Font = Enum.Font.GothamBold
+	copyIdBtn.AutoButtonColor = false
+	copyIdBtn.ZIndex = 76
+	copyIdBtn.Parent = jobRow
+	Corner(copyIdBtn, 5)
+
+	local actGrid = Instance.new("Frame")
+	actGrid.Size = UDim2.new(1, 0, 0, 52)
+	actGrid.BackgroundTransparency = 1
+	actGrid.LayoutOrder = 3
+	actGrid.ZIndex = 74
+	actGrid.Parent = gameCard
+	local agl = Instance.new("UIGridLayout")
+	agl.CellSize = UDim2.new(0.5, -3, 0, 23)
+	agl.CellPadding = UDim2.new(0, 6, 0, 6)
+	agl.FillDirection = Enum.FillDirection.Horizontal
+	agl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	agl.SortOrder = Enum.SortOrder.LayoutOrder
+	agl.Parent = actGrid
+	local function spActionBtn(text, accent)
+		local b = Instance.new("TextButton")
+		b.BackgroundColor3 = accent and window.accent or Theme.Background
+		b.BackgroundTransparency = 0.15
+		b.BorderSizePixel = 0
+		b.Text = text
+		b.TextColor3 = Theme.Text
+		b.TextSize = 9
+		b.Font = Enum.Font.GothamBold
+		b.AutoButtonColor = false
+		b.ZIndex = 75
+		b.Parent = actGrid
+		Corner(b, 6)
+		return b
+	end
+	local bRejoin = spActionBtn("REJOIN", false)
+	local bHop = spActionBtn("SERVER HOP", false)
+	local bPing = spActionBtn("LOWEST PING", false)
+	local bRefresh = spActionBtn("REFRESH LIST", true)
+
+	--// ===== CARD 3: SERVER BROWSER =====
+	local srvCard, srvLbl, srvDot = spCard(3, "SERVER BROWSER (0)", nil)
+
+	local sortBar = Instance.new("TextButton")
+	sortBar.Size = UDim2.new(1, 0, 0, 24)
+	sortBar.BackgroundColor3 = Theme.Background
+	sortBar.BackgroundTransparency = 0.2
+	sortBar.BorderSizePixel = 0
+	sortBar.Text = "SORT: DEFAULT"
+	sortBar.TextColor3 = Theme.Text
+	sortBar.TextSize = 9
+	sortBar.Font = Enum.Font.GothamBold
+	sortBar.AutoButtonColor = false
+	sortBar.LayoutOrder = 1
+	sortBar.ZIndex = 74
+	sortBar.Parent = srvCard
+	Corner(sortBar, 6)
+	registerThemeRef(sortBar, "BackgroundColor3", "Background")
+	registerThemeRef(sortBar, "TextColor3", "Text")
+
+	local sortList = Instance.new("Frame")
+	sortList.Size = UDim2.new(1, 0, 0, 0)
+	sortList.AutomaticSize = Enum.AutomaticSize.Y
+	sortList.BackgroundColor3 = Theme.Background
+	sortList.BackgroundTransparency = 0.2
+	sortList.BorderSizePixel = 0
+	sortList.Visible = false
+	sortList.LayoutOrder = 2
+	sortList.ZIndex = 74
+	sortList.Parent = srvCard
+	Corner(sortList, 6)
+	registerThemeRef(sortList, "BackgroundColor3", "Background")
+	local sortListLay = Instance.new("UIListLayout")
+	sortListLay.SortOrder = Enum.SortOrder.LayoutOrder
+	sortListLay.Parent = sortList
+
+	local sortOptions = { "Default Sort", "Small Servers", "Best Connections" }
+	local sortBtns = {}
+	local function refreshSortBtns()
+		for opt, b in pairs(sortBtns) do
+			if b.Parent then
+				b.Text = (sp.sortMode == opt) and ("> " .. opt) or opt
+				b.TextColor3 = (sp.sortMode == opt) and window.accent or Theme.SubText
+			end
+		end
+	end
+	for i, opt in ipairs(sortOptions) do
+		local ob = Instance.new("TextButton")
+		ob.Size = UDim2.new(1, 0, 0, 22)
+		ob.BackgroundTransparency = 1
+		ob.BorderSizePixel = 0
+		ob.Text = opt
+		ob.TextColor3 = Theme.SubText
+		ob.TextSize = 10
+		ob.Font = Enum.Font.Gotham
+		ob.TextXAlignment = Enum.TextXAlignment.Left
+		ob.LayoutOrder = i
+		ob.ZIndex = 75
+		ob.Parent = sortList
+		Pad(ob, 0, 8, 0, 8)
+		sortBtns[opt] = ob
+		Connect(ob.MouseButton1Click, function()
+			if Library.Locked then return end
+			sp.sortMode = opt
+			refreshSortBtns()
+			sortBar.Text = "SORT: " .. string.upper(opt)
+			sortList.Visible = false
+			spRenderServers()
+		end, window)
+	end
+	refreshSortBtns()
+	Connect(sortBar.MouseButton1Click, function()
+		if Library.Locked then return end
+		sortList.Visible = not sortList.Visible
+	end, window)
+
+	local fullRow = Instance.new("Frame")
+	fullRow.Size = UDim2.new(1, 0, 0, 20)
+	fullRow.BackgroundTransparency = 1
+	fullRow.LayoutOrder = 3
+	fullRow.ZIndex = 74
+	fullRow.Parent = srvCard
+	local fullLbl = Instance.new("TextLabel")
+	fullLbl.Size = UDim2.new(1, -42, 1, 0)
+	fullLbl.BackgroundTransparency = 1
+	fullLbl.Text = "HIDE FULL SERVERS"
+	fullLbl.TextColor3 = Theme.SubText
+	fullLbl.TextSize = 9
+	fullLbl.Font = Enum.Font.GothamBold
+	fullLbl.TextXAlignment = Enum.TextXAlignment.Left
+	fullLbl.TextYAlignment = Enum.TextYAlignment.Center
+	fullLbl.ZIndex = 75
+	fullLbl.Parent = fullRow
+	registerThemeRef(fullLbl, "TextColor3", "SubText")
+	local fullSw = Instance.new("TextButton")
+	fullSw.Size = UDim2.new(0, 30, 0, 15)
+	fullSw.Position = UDim2.new(1, -32, 0.5, -8)
+	fullSw.BackgroundColor3 = Theme.Border
+	fullSw.BorderSizePixel = 0
+	fullSw.Text = ""
+	fullSw.AutoButtonColor = false
+	fullSw.ZIndex = 75
+	fullSw.Parent = fullRow
+	Corner(fullSw, 99)
+	registerThemeRef(fullSw, "BackgroundColor3", "Border")
+	local fullKnob = Instance.new("Frame")
+	fullKnob.Size = UDim2.new(0, 11, 0, 11)
+	fullKnob.Position = UDim2.new(0, 2, 0, 2)
+	fullKnob.BackgroundColor3 = Theme.SubText
+	fullKnob.BorderSizePixel = 0
+	fullKnob.ZIndex = 76
+	fullKnob.Parent = fullSw
+	Corner(fullKnob, 99)
+	registerThemeRef(fullKnob, "BackgroundColor3", "SubText")
+	local function refreshFullSw()
+		if sp.hideFull then
+			Tween(fullSw, .2, {BackgroundColor3 = window.accent})
+			Tween(fullKnob, .2, {Position = UDim2.new(1, -13, 0, 2), BackgroundColor3 = Color3.new(1, 1, 1)})
+		else
+			Tween(fullSw, .2, {BackgroundColor3 = Theme.Border})
+			Tween(fullKnob, .2, {Position = UDim2.new(0, 2, 0, 2), BackgroundColor3 = Theme.SubText})
+		end
+	end
+	Connect(fullSw.MouseButton1Click, function()
+		if Library.Locked then return end
+		sp.hideFull = not sp.hideFull
+		refreshFullSw()
+		spRenderServers()
+	end, window)
+
+	local filterBox = Instance.new("TextBox")
+	filterBox.Size = UDim2.new(1, 0, 0, 22)
+	filterBox.BackgroundColor3 = Theme.Background
+	filterBox.BackgroundTransparency = 0.2
+	filterBox.BorderSizePixel = 0
+	filterBox.Font = Enum.Font.Gotham
+	filterBox.PlaceholderText = "Filter by JobId / paste JobId + Enter to join..."
+	filterBox.PlaceholderColor3 = Theme.SubText
+	filterBox.Text = ""
+	filterBox.TextColor3 = Theme.Text
+	filterBox.TextSize = 9
+	filterBox.TextXAlignment = Enum.TextXAlignment.Left
+	filterBox.ClearTextOnFocus = false
+	filterBox.TextTruncate = Enum.TextTruncate.AtEnd
+	filterBox.LayoutOrder = 4
+	filterBox.ZIndex = 74
+	filterBox.Parent = srvCard
+	Corner(filterBox, 5)
+	registerThemeRef(filterBox, "BackgroundColor3", "Background")
+	registerThemeRef(filterBox, "PlaceholderColor3", "SubText")
+	registerThemeRef(filterBox, "TextColor3", "Text")
+	Pad(filterBox, 0, 8, 0, 8)
+
+	local listHolder = Instance.new("Frame")
+	listHolder.Size = UDim2.new(1, 0, 0, 0)
+	listHolder.AutomaticSize = Enum.AutomaticSize.Y
+	listHolder.BackgroundTransparency = 1
+	listHolder.LayoutOrder = 5
+	listHolder.ZIndex = 74
+	listHolder.Parent = srvCard
+	local listHolderLay = Instance.new("UIListLayout")
+	listHolderLay.SortOrder = Enum.SortOrder.LayoutOrder
+	listHolderLay.Padding = UDim.new(0, 5)
+	listHolderLay.Parent = listHolder
+
+	--// ===== DATA: fetch + filter + render =====
+	local function spFetchServers()
+		local list, seen = {}, {}
+		local jobId = tostring(game.JobId)
+		if jobId ~= "" then
+			list[#list + 1] = {
+				id = jobId, playing = #Players:GetPlayers(),
+				maxPlayers = Players.MaxPlayers, ping = spMyPing(), fps = 0, isCurrent = true,
+			}
+			seen[jobId] = true
+		end
+		local placeId = game.PlaceId
+		for _, url in ipairs({
+			string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=2&excludeFullGames=false&limit=100", placeId),
+			string.format("https://games.roproxy.com/v1/games/%d/servers/Public?sortOrder=2&excludeFullGames=false&limit=100", placeId),
+		}) do
+			local data = spHttpJson(url)
+			if data and #data.data > 0 then
+				for _, s in ipairs(data.data) do
+					if type(s) == "table" and s.id and #list < 100 then
+						local id = tostring(s.id)
+						local playing = tonumber(s.playing) or 0
+						if playing > 0 and not seen[id] then
+							seen[id] = true
+							list[#list + 1] = {
+								id = id, playing = playing,
+								maxPlayers = tonumber(s.maxPlayers) or Players.MaxPlayers,
+								ping = math.round(tonumber(s.ping) or 999),
+								fps = math.round(tonumber(s.fps) or 0),
+								isCurrent = false,
+							}
+						end
+					end
+				end
+				break
+			end
+		end
+		sp.list = list
+		return list
+	end
+
+	local function spFiltered()
+		local out = {}
+		for _, sv in ipairs(sp.list) do
+			if sv.isCurrent or (not sp.hideFull) or (sv.playing < sv.maxPlayers) then
+				out[#out + 1] = sv
+			end
+		end
+		table.sort(out, function(a, b)
+			if a.isCurrent ~= b.isCurrent then return a.isCurrent end
+			if sp.sortMode == "Small Servers" then
+				if a.playing ~= b.playing then return a.playing < b.playing end
+				return a.ping < b.ping
+			elseif sp.sortMode == "Best Connections" then
+				local pa, pb = a.ping or 999, b.ping or 999
+				if pa ~= pb then return pa < pb end
+				return (a.fps or 0) > (b.fps or 0)
+			end
+			if a.playing ~= b.playing then return a.playing > b.playing end
+			return a.ping < b.ping
+		end)
+		return out
+	end
+
+	spRenderServers = function()
+		if not listHolder or not listHolder.Parent then return end
+		for _, ch in ipairs(listHolder:GetChildren()) do
+			if ch:IsA("Frame") or ch:IsA("TextLabel") then ch:Destroy() end
+		end
+		sp.joinBtns = {}
+		local q = string.lower(tostring(filterBox.Text or "")):gsub("^%s+", ""):gsub("%s+$", "")
+		local jobId = tostring(game.JobId)
+		local shown = 0
+		for index, sv in ipairs(spFiltered()) do
+			if q == "" or string.find(string.lower(sv.id), q, 1, true) then
+				shown += 1
+				local here = sv.id == jobId
+				local ping = tonumber(sv.ping) or 999
+				local pingHex = (ping <= 60 and "#2ee66e") or (ping <= 120 and "#ffd147") or (ping <= 200 and "#ffab4f") or "#ff4f6d"
+				local row = Instance.new("Frame")
+				row.Size = UDim2.new(1, 0, 0, 46)
+				row.BackgroundColor3 = Theme.Background
+				row.BackgroundTransparency = 0.25
+				row.BorderSizePixel = 0
+				row.LayoutOrder = index
+				row.ZIndex = 74
+				row.Parent = listHolder
+				Corner(row, 7)
+				local rst = Stroke(row, here and SP_CYAN or Theme.Border, 1)
+				rst.Transparency = here and 0.1 or 0.35
+				local stat = Instance.new("TextLabel")
+				stat.Size = UDim2.new(1, -106, 0, 15)
+				stat.Position = UDim2.new(0, 8, 0, 6)
+				stat.BackgroundTransparency = 1
+				stat.RichText = true
+				stat.Text = string.format("%s  <font color='#00f5c3'><b>%d/%d</b></font>  <font color='%s'><b>%dms</b></font>", spPingEmoji(ping), sv.playing, sv.maxPlayers, pingHex, ping)
+				stat.TextColor3 = Theme.SubText
+				stat.TextSize = 9
+				stat.Font = Enum.Font.GothamBold
+				stat.TextXAlignment = Enum.TextXAlignment.Left
+				stat.TextYAlignment = Enum.TextYAlignment.Center
+				stat.TextTruncate = Enum.TextTruncate.AtEnd
+				stat.ZIndex = 75
+				stat.Parent = row
+				local idL = Instance.new("TextLabel")
+				idL.Size = UDim2.new(1, -106, 0, 13)
+				idL.Position = UDim2.new(0, 8, 0, 24)
+				idL.BackgroundTransparency = 1
+				idL.Text = "ID: " .. sv.id
+				idL.TextColor3 = here and SP_CYAN or Theme.SubText
+				idL.TextSize = 8
+				idL.Font = Enum.Font.Code
+				idL.TextXAlignment = Enum.TextXAlignment.Left
+				idL.TextTruncate = Enum.TextTruncate.AtEnd
+				idL.ZIndex = 75
+				idL.Parent = row
+				local joinB = Instance.new("TextButton")
+				joinB.Size = UDim2.new(0, 54, 0, 22)
+				joinB.Position = UDim2.new(1, -60, 0.5, -11)
+				joinB.BackgroundColor3 = here and Theme.Background or window.accent
+				joinB.BorderSizePixel = 0
+				joinB.Text = here and "HERE" or "JOIN"
+				joinB.TextColor3 = here and SP_CYAN or Theme.Text
+				joinB.TextSize = 8
+				joinB.Font = Enum.Font.GothamBold
+				joinB.AutoButtonColor = false
+				joinB.ZIndex = 75
+				joinB.Parent = row
+				Corner(joinB, 5)
+				local copyB = Instance.new("TextButton")
+				copyB.Size = UDim2.new(0, 40, 0, 22)
+				copyB.Position = UDim2.new(1, -118, 0.5, -11)
+				copyB.BackgroundColor3 = Theme.Background
+				copyB.BackgroundTransparency = 0.2
+				copyB.BorderSizePixel = 0
+				copyB.Text = "COPY"
+				copyB.TextColor3 = Theme.SubText
+				copyB.TextSize = 8
+				copyB.Font = Enum.Font.GothamBold
+				copyB.AutoButtonColor = false
+				copyB.ZIndex = 75
+				copyB.Parent = row
+				Corner(copyB, 5)
+				local idJoin = tostring(sv.id)
+				Connect(joinB.MouseButton1Click, function()
+					if Library.Locked then return end
+					if here then
+						Library:Notify("You are already in this server.", 2, "Server Panel", "info")
+						return
+					end
+					Library:Notify("Joining server of this game...", 3, "Server Panel", "log-in")
+					pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, idJoin, LocalPlayer) end)
+				end, window)
+				Connect(copyB.MouseButton1Click, function()
+					if Library.Locked then return end
+					local ok = copyToClipboard(idJoin)
+					Library:Notify(ok and "Server ID copied." or "Clipboard not available.", 2, "Server Panel", ok and "check-circle" or "x-circle")
+				end, window)
+				if not here then sp.joinBtns[#sp.joinBtns + 1] = joinB end
+			end
+		end
+		if shown == 0 then
+			local empty = Instance.new("TextLabel")
+			empty.Size = UDim2.new(1, 0, 0, 18)
+			empty.BackgroundTransparency = 1
+			empty.Text = "No servers found. Try REFRESH LIST."
+			empty.TextColor3 = Theme.SubText
+			empty.TextSize = 9
+			empty.Font = Enum.Font.Gotham
+			empty.TextXAlignment = Enum.TextXAlignment.Left
+			empty.LayoutOrder = 9999
+			empty.ZIndex = 75
+			empty.Parent = listHolder
+			registerThemeRef(empty, "TextColor3", "SubText")
+		end
+		srvLbl.Text = string.format("SERVER BROWSER (%d)", shown)
+	end
+
+	local function spRefreshServers(notify)
+		if sp.loading then return end
+		sp.loading = true
+		if bRefresh.Parent then bRefresh.Text = "LOADING..." end
+		task.spawn(function()
+			pcall(spFetchServers)
+			if not window._destroyed then pcall(spRenderServers) end
+			if bRefresh.Parent then bRefresh.Text = "REFRESH LIST" end
+			sp.loading = false
+			if notify and not Library._destroyed then
+				Library:Notify(string.format("Loaded %d server(s) for this game.", #sp.list), 3, "Server Panel", "server")
+			end
+		end)
+	end
+
+	Connect(bRefresh.MouseButton1Click, function()
+		if Library.Locked then return end
+		spRefreshServers(true)
+	end, window)
+	Connect(bRejoin.MouseButton1Click, function()
+		if Library.Locked then return end
+		Library:Notify("Rejoining current server...", 3, "Server Panel", "refresh-cw")
+		pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, tostring(game.JobId), LocalPlayer) end)
+	end, window)
+	Connect(bHop.MouseButton1Click, function()
+		if Library.Locked then return end
+		Library:Notify("Server hopping...", 3, "Server Panel", "globe")
+		task.spawn(function()
+			if #sp.list <= 1 then pcall(spFetchServers) end
+			for _, sv in ipairs(spFiltered()) do
+				if not sv.isCurrent and sv.playing < sv.maxPlayers then
+					pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, sv.id, LocalPlayer) end)
+					return
+				end
+			end
+			pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
+		end)
+	end, window)
+	Connect(bPing.MouseButton1Click, function()
+		if Library.Locked then return end
+		Library:Notify("Finding lowest ping server...", 3, "Server Panel", "gauge")
+		task.spawn(function()
+			if #sp.list <= 1 then pcall(spFetchServers) end
+			local best
+			for _, sv in ipairs(sp.list) do
+				if not sv.isCurrent and sv.playing < sv.maxPlayers then
+					if not best or (sv.ping or 999) < (best.ping or 999) then best = sv end
+				end
+			end
+			if best then
+				pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, best.id, LocalPlayer) end)
+			else
+				Library:Notify("No alternative servers available right now.", 3, "Server Panel", "x-circle")
+			end
+		end)
+	end, window)
+	Connect(copyIdBtn.MouseButton1Click, function()
+		if Library.Locked then return end
+		local id = tostring(game.JobId)
+		if id == "" then
+			Library:Notify("No server ID in this instance.", 2, "Server Panel", "x-circle")
+			return
+		end
+		local ok = copyToClipboard(id)
+		Library:Notify(ok and "Server ID copied." or "Clipboard not available.", 2, "Server Panel", ok and "check-circle" or "x-circle")
+	end, window)
+
+	Connect(filterBox:GetPropertyChangedSignal("Text"), function()
+		spRenderServers()
+	end, window)
+	Connect(filterBox.FocusLost, function(enter)
+		if not enter or Library.Locked then return end
+		local txt = tostring(filterBox.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+		if #txt >= 24 and string.find(txt, "-", 1, true) then
+			Library:Notify("Joining server: " .. txt, 3, "Server Panel", "log-in")
+			pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, txt, LocalPlayer) end)
+		end
+	end, window)
+
+	--// ===== collapse + drag + layout =====
+	local function spResize(instant)
+		if not frame.Parent then return end
+		local h = SP_HEADER_H
+		if sp.open and bodyList then
+			h = SP_HEADER_H + 2 + math.min(bodyList.AbsoluteContentSize.Y + 10, SP_MAX_BODY)
+		end
+		local target = UDim2.new(0, SP_W, 0, h)
+		if instant then
+			frame.Size = target
+		else
+			Tween(frame, 0.22, {Size = target})
+		end
+	end
+	local function spSetOpen(on, instant)
+		sp.open = on and true or false
+		if scroll then
+			if sp.open then
+				scroll.Visible = true
+			else
+				task.delay(0.24, function()
+					if scroll.Parent and not sp.open then scroll.Visible = false end
+				end)
+			end
+		end
+		if spChevron then Tween(spChevron, 0.22, {Rotation = sp.open and 90 or -90}) end
+		spResize(instant)
+	end
+	window._spSetOpen = spSetOpen
+	Connect(bodyList:GetPropertyChangedSignal("AbsoluteContentSize"), function()
+		if sp.open and frame.Parent then spResize(true) end
+	end, window)
+
+	local function spSaveLayout()
+		Library._layout.ServerPanel = {
+			X = math.floor(frame.Position.X.Offset),
+			Y = math.floor(frame.Position.Y.Offset),
+			Open = sp.open,
+		}
+		Library:_markLayoutDirty()
+	end
+	local spDrag, spStart, spMoved = false, nil, 0
+	local spOrigX, spOrigY = -300, 92
+	Connect(header.InputBegan, function(inp)
+		if Library.Locked then return end
+		if isPressInput(inp) then
+			spDrag = true
+			spMoved = 0
+			spStart = inp.Position
+			spOrigX = frame.Position.X.Offset
+			spOrigY = frame.Position.Y.Offset
+		end
+	end, window)
+	Connect(UserInputService.InputChanged, function(inp)
+		if spDrag and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			local d = inp.Position - spStart
+			spMoved = math.max(spMoved, math.abs(d.X) + math.abs(d.Y))
+			frame.Position = UDim2.new(0.5, spOrigX + d.X, 0, spOrigY + d.Y)
+		end
+	end, window)
+	Connect(UserInputService.InputEnded, function(inp)
+		if isPressInput(inp) then
+			if spDrag and spMoved > 6 then spSaveLayout() end
+			spDrag = false
+		end
+	end, window)
+	Connect(header.MouseButton1Click, function()
+		if Library.Locked then return end
+		if spMoved > 6 then return end
+		spSetOpen(not sp.open)
+		spSaveLayout()
+	end, window)
+
+	window:onAccent(function(c)
+		if bRefresh.Parent then bRefresh.BackgroundColor3 = c end
+		if copyIdBtn.Parent then
+			copyIdBtn.BackgroundColor3 = c
+			copyIdBtn.TextColor3 = contrastOn(c)
+		end
+		if srvDot and srvDot.Parent then srvDot.BackgroundColor3 = c end
+		for _, jb in ipairs(sp.joinBtns or {}) do
+			if jb.Parent then
+				jb.BackgroundColor3 = c
+				jb.TextColor3 = contrastOn(c)
+			end
+		end
+	end)
+
+	--// live profile stats (players + own ping)
+	task.spawn(function()
+		while frame.Parent do
+			task.wait(1)
+			if window._destroyed or Library._destroyed or (type(Env) == "table" and Env.ZethHubGeneration ~= Library.Generation) then return end
+			if profStats.Parent then
+				local pc = #Players:GetPlayers()
+				local mp = 0
+				pcall(function() mp = Players.MaxPlayers end)
+				profStats.Text = string.format("PLAYERS: %d/%d   PING: %d ms", pc, (mp and mp > 0) and mp or pc, currentPing or 0)
+			end
+		end
+	end)
+
+	function window:SetServerPanelVisible(v)
+		sp.visible = v and true or false
+		if frame.Parent then frame.Visible = sp.visible end
+	end
+	function window:ToggleServerPanel(force)
+		spSetOpen((force == nil) and not sp.open or force)
+	end
+
+	task.defer(function()
+		local L = Library._layout
+		if L and L.ServerPanel and frame.Parent then
+			frame.Position = UDim2.new(0.5, L.ServerPanel.X or -300, 0, L.ServerPanel.Y or 92)
+		end
+	end)
+	spSetOpen(true, true)
+	task.defer(function() if frame.Parent then spResize(true) end end)
+	task.delay(1.2, function()
+		if not window._destroyed then spRefreshServers(false) end
+	end)
+end
+--// WINDOW LOCK OVERLAY + UNLOCK PILL  [LOCK FIX]
+local function buildWindowLockOverlay(window)
+	local main = window._main
+	if not main then return end
+	local registerThemeRef = window._registerThemeRef
+
+	local ov = Instance.new("Frame")
+	ov.Name = "WindowLockOverlay"
+	ov.Size = UDim2.new(1, 0, 1, 0)
+	ov.BackgroundColor3 = Theme.Background
+	ov.BackgroundTransparency = 0.55
+	ov.BorderSizePixel = 0
+	ov.Visible = Library.Locked and true or false
+	ov.Active = true
+	ov.ZIndex = 300
+	ov.Parent = main
+	Corner(ov, 12)
+	local ovIcon = makeIcon(ov, "lock", UDim2.new(0, 26, 0, 26), UDim2.new(0.5, -13, 0.5, -34), Theme.SubText)
+	if ovIcon then ovIcon.ZIndex = 301 end
+	local ovText = Instance.new("TextLabel")
+	ovText.Size = UDim2.new(1, -20, 0, 14)
+	ovText.Position = UDim2.new(0, 10, 0.5, 0)
+	ovText.BackgroundTransparency = 1
+	ovText.Text = "CONTROLS ARE LOCKED"
+	ovText.TextColor3 = Theme.SubText
+	ovText.TextSize = 11
+	ovText.Font = Enum.Font.GothamBold
+	ovText.TextXAlignment = Enum.TextXAlignment.Center
+	ovText.TextYAlignment = Enum.TextYAlignment.Center
+	ovText.ZIndex = 301
+	ovText.Parent = ov
+	registerThemeRef(ovText, "TextColor3", "SubText")
+	Connect(ov.InputBegan, function(inp)
+		if not Library.Locked then return end
+		if isPressInput(inp) then
+			local now = os.clock()
+			if now - lockNotifyAt > 1.2 then
+				lockNotifyAt = now
+				Library:Notify("Controls are LOCKED. Click UNLOCK at the top of the window.", 3, "Locked", "lock")
+			end
+		end
+	end, window)
+	window._winLockOverlay = ov
+
+	local pill = Instance.new("TextButton")
+	pill.Name = "UnlockPill"
+	pill.AnchorPoint = Vector2.new(0.5, 0)
+	pill.Position = UDim2.new(0.5, 0, 0, 66)
+	pill.Size = UDim2.new(0, 120, 0, 26)
+	pill.BackgroundColor3 = window.accent
+	pill.BorderSizePixel = 0
+	pill.Text = "UNLOCK"
+	pill.TextColor3 = contrastOn(window.accent)
+	pill.TextSize = 11
+	pill.Font = Enum.Font.GothamBold
+	pill.AutoButtonColor = false
+	pill.ZIndex = 302
+	pill.Visible = Library.Locked and true or false
+	pill.Parent = main
+	Corner(pill, 99)
+	window:onAccent(function(c)
+		if pill.Parent then
+			pill.BackgroundColor3 = c
+			pill.TextColor3 = contrastOn(c)
+		end
+	end)
+	Connect(pill.MouseButton1Click, function()
+		if not Library.Locked then return end
+		Library:SetLocked(false)
+		local el = Library._elements["RoNet_Locked"]
+		if el and el.Object then pcall(function() el.Object:Set(false) end) end
+		Library:Notify("Controls unlocked.", 3, "Locked", "unlock")
+	end, window)
+	window._winUnlockPill = pill
+end
+
 --// ==========================================================
 --// CLOSE CONFIRM + TOGGLE KEY
 --// ==========================================================
@@ -6567,6 +7702,10 @@ local function buildCloseConfirm(window, config)
 	local CONFIRM_COOLDOWN = 3
 	local function showCloseConfirmation()
 		if window._destroyed then return end
+		if Library.Locked then
+			Library:Notify("Controls are LOCKED. Click UNLOCK at the top of the window.", 3, "Locked", "lock")
+			return
+		end
 		if Library._confirmOpen or Library._actionOpen then return end
 		if window._closeSearchResults then window._closeSearchResults() end
 		local cd = window._closeButtonData
@@ -6632,6 +7771,12 @@ local function buildLayoutAndIntro(window)
 				self._nsbSetOpen(L.NetBar.Open, true)
 			end
 		end
+		if L.ServerPanel and self._spFrame then
+			self._spFrame.Position = UDim2.new(0.5, L.ServerPanel.X or -300, 0, L.ServerPanel.Y or 92)
+			if L.ServerPanel.Open ~= nil and self._spSetOpen then
+				self._spSetOpen(L.ServerPanel.Open, true)
+			end
+		end
 		-- [1] safe mini restore (validated + clamped + visible)
 		if self._applyMiniLayout then
 			pcall(function() self:_applyMiniLayout(L.Mini) end)
@@ -6642,6 +7787,7 @@ local function buildLayoutAndIntro(window)
 		if self._destroyed then return end
 		Library._layout.QuickBar = nil
 		Library._layout.NetBar = nil
+		Library._layout.ServerPanel = nil
 		Library._layout.Main = nil
 		self.offset = Vector2.new(0, 0)
 		self._openSize = UDim2.new(0, 660, 0, 460)
@@ -6654,6 +7800,7 @@ local function buildLayoutAndIntro(window)
 		end
 		if self._qbFrame and self._qbFrame.Parent then self._qbFrame.Position = UDim2.new(0.5, 0, 0, 92) end
 		if self._nsbFrame and self._nsbFrame.Parent then self._nsbFrame.Position = UDim2.new(0.5, 0, 0, 130) end
+		if self._spFrame and self._spFrame.Parent then self._spFrame.Position = UDim2.new(0.5, -300, 0, 92) end
 		Library:_markLayoutDirty()
 	end
 
@@ -6703,6 +7850,8 @@ local function buildLayoutAndIntro(window)
 		if qb ~= nil and self.SetQuickBarVisible then pcall(function() self:SetQuickBarVisible(qb) end) end
 		local ns = flagVal("RN_ShowNetStats")
 		if ns ~= nil and self.SetNetStatsBarVisible then pcall(function() self:SetNetStatsBarVisible(ns) end) end
+		local spv = flagVal("RN_ShowServerPanel")
+		if spv ~= nil and self.SetServerPanelVisible then pcall(function() self:SetServerPanelVisible(spv) end) end
 	end
 end
 
@@ -6714,6 +7863,8 @@ function Library:_BuildWindowPanels(window, config)
 	buildMiniToggle(window)
 	buildQuickBar(window, config)
 	buildNetBar(window, config)
+	buildServerPanel(window, config)
+	buildWindowLockOverlay(window)
 	buildCloseConfirm(window, config)
 	buildLayoutAndIntro(window)
 	task.defer(function() if not window._destroyed then window:_applyLayout() end end)
@@ -7093,6 +8244,9 @@ local function buildInterfaceTab(window, config)
 		if window.SetNetStatsBarVisible then
 			pcall(function() window:SetNetStatsBarVisible(flagVal("RN_ShowNetStats", not IS_MOBILE)) end)
 		end
+		if window.SetServerPanelVisible then
+			pcall(function() window:SetServerPanelVisible(flagVal("RN_ShowServerPanel", true)) end)
+		end
 	end
 
 	InterfaceTab:CreateSection("Interface")
@@ -7117,10 +8271,15 @@ local function buildInterfaceTab(window, config)
 		Tooltip = "Show/hide the Net performance panel",
 		Callback = function(v) if window.SetNetStatsBarVisible then window:SetNetStatsBarVisible(v) end end,
 	})
+	InterfaceTab:CreateToggle({
+		Name = "Show Server Panel", Icon = "server", Flag = "RN_ShowServerPanel", Default = true,
+		Tooltip = "Show/hide the floating Server Panel (servers of the game you are playing)",
+		Callback = function(v) if window.SetServerPanelVisible then window:SetServerPanelVisible(v) end end,
+	})
 	InterfaceTab:CreateButton({
 		Name = "Hide All Floating Panels", Icon = "eye-off",
 		Callback = function()
-			for _, flag in ipairs({"RN_ShowKeybindList", "RN_ShowQuickBar", "RN_ShowNetStats"}) do
+			for _, flag in ipairs({"RN_ShowKeybindList", "RN_ShowQuickBar", "RN_ShowNetStats", "RN_ShowServerPanel"}) do
 				local el = Library._elements[flag]
 				if el and el.Object and el.Object.Set then pcall(function() el.Object:Set(false) end) end
 			end
@@ -7130,7 +8289,7 @@ local function buildInterfaceTab(window, config)
 	InterfaceTab:CreateButton({
 		Name = "Show All Floating Panels", Icon = "eye",
 		Callback = function()
-			for _, flag in ipairs({"RN_ShowKeybindList", "RN_ShowQuickBar", "RN_ShowNetStats"}) do
+			for _, flag in ipairs({"RN_ShowKeybindList", "RN_ShowQuickBar", "RN_ShowNetStats", "RN_ShowServerPanel"}) do
 				local el = Library._elements[flag]
 				if el and el.Object and el.Object.Set then pcall(function() el.Object:Set(true) end) end
 			end
@@ -7336,66 +8495,6 @@ local function buildToolsTab(window, config)
 		end)
 	end
 
-	--// Player List (live server roster)
-	do
-		ToolsTab:CreateSection("Player List")
-		local listHolder = Instance.new("Frame")
-		listHolder.Size = UDim2.new(1, 0, 0, 0)
-		listHolder.AutomaticSize = Enum.AutomaticSize.Y
-		listHolder.BackgroundTransparency = 1
-		listHolder.Parent = ToolsTab.content
-		local listLayout = Instance.new("UIListLayout")
-		listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-		listLayout.Padding = UDim.new(0, 4)
-		listLayout.Parent = listHolder
-		local function refreshPlayerList()
-			for _, c in ipairs(listHolder:GetChildren()) do
-				if c:IsA("Frame") then c:Destroy() end
-			end
-			for i, plr in ipairs(Players:GetPlayers()) do
-				local row = Instance.new("Frame")
-				row.Size = UDim2.new(1, 0, 0, 26)
-				row.BackgroundColor3 = Theme.Element
-				row.BackgroundTransparency = 0.3
-				row.BorderSizePixel = 0
-				row.LayoutOrder = i
-				row.Parent = listHolder
-				Corner(row, 6)
-				local nm = Instance.new("TextLabel")
-				nm.Size = UDim2.new(0.6, -10, 1, 0)
-				nm.Position = UDim2.new(0, 8, 0, 0)
-				nm.BackgroundTransparency = 1
-				nm.Text = plr.DisplayName .. " (@" .. plr.Name .. ")"
-				nm.TextColor3 = Theme.Text
-				nm.TextSize = 11
-				nm.Font = Enum.Font.GothamMedium
-				nm.TextXAlignment = Enum.TextXAlignment.Left
-				nm.TextYAlignment = Enum.TextYAlignment.Center
-				nm.TextTruncate = Enum.TextTruncate.AtEnd
-				nm.Parent = row
-				local tm = Instance.new("TextLabel")
-				tm.Size = UDim2.new(0.4, -8, 1, 0)
-				tm.Position = UDim2.new(0.6, 0, 0, 0)
-				tm.BackgroundTransparency = 1
-				tm.Text = (plr.Team and plr.Team.Name) or "No Team"
-				tm.TextColor3 = (plr.Team and plr.Team.TeamColor.Color) or window.accent
-				tm.TextSize = 10
-				tm.Font = Enum.Font.GothamBold
-				tm.TextXAlignment = Enum.TextXAlignment.Right
-				tm.TextYAlignment = Enum.TextYAlignment.Center
-				tm.TextTruncate = Enum.TextTruncate.AtEnd
-				tm.Parent = row
-			end
-		end
-		ToolsTab:CreateButton({
-			Name = "Refresh Player List", Icon = "refresh-cw",
-			Callback = function()
-				refreshPlayerList()
-				Library:Notify("Player list refreshed (" .. #Players:GetPlayers() .. " players).", 3, "Player List", "users")
-			end,
-		})
-		refreshPlayerList()
-	end
 
 	ToolsTab:CreateButton({
 		Name = "Korblox & Headless", Icon = "gem",
@@ -7510,7 +8609,7 @@ local function buildThemeTab(window, config)
 	themeTab:CreateSection("Security")
 	themeTab:CreateToggle({
 		Name = "Lock Mode (Batch Control)", Flag = "RoNet_Locked", Default = Library.Locked, Icon = "lock",
-		Tooltip = "Lock ALL controls. Turn off again via this toggle.",
+		Tooltip = "Lock ALL controls (window + panels). Unlock with the UNLOCK button at the top of the window.",
 		Callback = function(v) Library:SetLocked(v) end,
 	})
 
@@ -7817,7 +8916,7 @@ function Library:Destroy()
 		local names = {
 			JoinLeaveNotificationGui = true, ZethNotifies = true, ZethHubV5 = true,
 			["Ro-NetriumV4"] = true, ["Ro-NetriumV5"] = true, RoNetriumGUI = true,
-			ZethGameChecker = true, RoNetGameChecker = true, ZethFallbackNotify = true,
+			ZethGameChecker = true, RoNetGameChecker = true, ZethFallbackNotify = true, RoNetriumNotifies = true,
 		}
 		for _, parent in ipairs(parents) do
 			if parent then
@@ -7858,17 +8957,8 @@ end
 
 return Library
 
---// ==========================================================
---// END OF PART 5/5 — Ro-Netrium V5.10.0 COMPLETE.
---// The whole file (PART 1 -> 5) is now ready to EXECUTE.
---//
---// USAGE (recommended, with fallback error notification [10]):
---//   local Library = loadstring(source)()
---//   local Window = Library:SafeCreateWindow({
---//       Title = "Ro-Netrium",
---//       Subtitle = "Powered By Zaycapcay",
---//   })
---//   local Tab = Window:CreateTab("My Tab", "home")
---//   Tab:CreateToggle({ Name = "Example", Flag = "MyToggle",
---//       Default = false, Callback = function(v) print(v) end })
---// ==========================================================
+--// USAGE:
+--// local Library = loadstring(source)()
+--// local Window = Library:SafeCreateWindow({ Title = "Ro-Netrium", Subtitle = "Powered By Zaycapcay" })
+--// local Tab = Window:CreateTab("My Tab", "home")
+--// Tab:CreateToggle({ Name = "Example", Flag = "MyToggle", Default = false, Callback = function(v) print(v) end })
