@@ -18,12 +18,12 @@ local CONFIG = {
     Text      = Color3.fromRGB(255, 255, 255),
     SubText   = Color3.fromRGB(170, 170, 178),
     RainbowSpeed = 0.14,
-    CheckDuration = 7.0,   -- detik 0 -> 90 (cepat)
-    FinishDuration = 3, -- detik 90 -> 100
+    CheckDuration = 5.0,   -- detik 0 -> 90 (cepat)
+    FinishDuration = 2, -- detik 90 -> 100
     InfoTimeout = 4.0,     -- max tunggu fetch info
     HoldAt100 = 0.35,
     FadeTime  = 0.4,
-    ScriptURL = "https://raw.githubusercontent.com/NXC9UVXK/LEKz4VKd-BASERNET/refs/heads/main/57agEX9v-Checking.luau",
+    ScriptURL = "https://raw.githubusercontent.com/NXC9UVXK/LEKz4VKd-BASERNET/refs/heads/main/FeginEcT-GameCheck.luau",
 }
 
 local TweenService = game:GetService("TweenService")
