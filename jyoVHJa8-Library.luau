@@ -8513,7 +8513,7 @@ local function buildToolsTab(window, config)
 	})
 	local TOOL_SCRIPT_OPTIONS = {
 		"Infinite Yield [BASIC]", "Infinite Yield [RGB]", "Ro-Netrium [Legacy]", "Executor Editor [BETA]", "Waypoint Manager [S.W.P]",
-		"Anti-Fling [Protection]", "Animation Roblox [Working]", "Esp Monster [Beta]",
+		"Anti-Fling [Protection]", "Animation Roblox [Working]", "Esp Monster [Beta]", "Kentamine [SPY]",
 	}
 	local TOOL_SCRIPT_URLS = {
 		["Infinite Yield [BASIC]"] = "https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source",
@@ -8524,6 +8524,7 @@ local function buildToolsTab(window, config)
 		["Anti-Fling [Protection]"] = "https://pastebin.com/raw/MhJDcWjR",
 		["Animation Roblox [Working]"] = "https://raw.githubusercontent.com/Bac0nHck/Scripts/refs/heads/main/BundleAnimations.lua",
 		["Esp Monster [Beta]"] = "https://raw.githubusercontent.com/Uo2iQnNhD/Maintenance/refs/heads/main/aXXcS4rE-Esp%20Monster.lua",
+	    ["Kentamine [SPY]"] = "https://raw.githubusercontent.com/InfernusScripts/Ketamine/refs/heads/main/Ketamine.lua",
 	}
 	local selectedToolScripts = {}
 	ToolsTab:CreateMultiDropdown({
