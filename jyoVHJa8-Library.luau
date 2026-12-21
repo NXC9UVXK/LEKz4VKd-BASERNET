@@ -1,4 +1,4 @@
---[[ Ro-Netrium V5.11.5 — Updated by Zaycapcay. Execute whole file as ONE loadstring. USAGE at end of file. ]]
+--[[ Ro-Netrium V5.11 — Updated by Zaycapcay. Execute whole file as ONE loadstring. USAGE at end of file. ]]
 
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
