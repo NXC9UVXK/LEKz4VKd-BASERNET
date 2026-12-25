@@ -1,3 +1,6 @@
+-- [Checking By Ro-Netrium Team]
+-- [Powered By Zeutron Team]
+
 local UserInputService = game:GetService("UserInputService")
 local isMobile = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 local isPC = UserInputService.MouseEnabled and not UserInputService.TouchEnabled
